@@ -2,43 +2,55 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#14121f">
 <title>Poker Journal: at the table</title>
 <link rel="manifest" href="manifest.json">
 <style>
-  :root { --bg:#14121f; --panel:#1f1c2e; --line:#38334f; --text:#f2f0fa; --mute:#b4aecb; --acc:#a98bff; --pos:#3ecf8e; --neg:#ff6b7a; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:14px 14px calc(90px + env(safe-area-inset-bottom)); }
+  :root { --bg:#14121f; --panel:#1f1c2e; --chip:#2a2640; --line:#38334f; --text:#f2f0fa; --mute:#b4aecb; --acc:#a98bff; --pos:#3ecf8e; --neg:#ff6b7a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:14px 14px calc(90px + env(safe-area-inset-bottom)); -webkit-user-select:none; user-select:none; }
   h1 { font-size:20px; margin:4px 0 2px; } h2 { font-size:17px; margin:0 0 10px; }
   .mute { color:var(--mute); } .small { font-size:14px; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin:12px 0; }
-  label { display:block; font-size:14px; color:var(--mute); margin:10px 0 4px; }
-  input, select, textarea { width:100%; font:inherit; color:var(--text); background:#2a2640; border:1px solid var(--line); border-radius:10px; padding:11px 12px; }
+  .lab { font-size:14px; color:var(--mute); margin:12px 0 6px; } .lab:first-of-type { margin-top:4px; }
+  textarea, input { width:100%; font:inherit; color:var(--text); background:var(--chip); border:1px solid var(--line); border-radius:10px; padding:11px 12px; -webkit-user-select:text; user-select:text; }
   textarea { min-height:70px; }
-  .two { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
-  button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:13px 16px; background:var(--acc); color:#120f1d; width:100%; margin-top:10px; }
+  button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:13px 16px; background:var(--acc); color:#120f1d; width:100%; margin-top:10px; touch-action:manipulation; }
   button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); }
   button.small { width:auto; padding:8px 12px; font-size:14px; margin:0; }
+  button:disabled { opacity:.4; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { width:auto; margin:0; padding:10px 12px; background:var(--chip); color:var(--text); border:1px solid var(--line); font-weight:600; }
+  .chip.on { background:var(--acc); color:#120f1d; border-color:var(--acc); }
+  .scale { display:grid; grid-template-columns:repeat(11,1fr); gap:3px; } .scale .chip { padding:9px 0; font-size:14px; text-align:center; }
+  .stp { display:flex; align-items:center; gap:5px; } .stp .chip { padding:10px 9px; font-size:14px; min-width:44px; text-align:center; }
+  .stp b { flex:1; text-align:center; font-size:22px; font-variant-numeric:tabular-nums; }
   .clock { font-size:44px; font-variant-numeric:tabular-nums; text-align:center; letter-spacing:1px; margin:6px 0; }
   .res { font-size:26px; text-align:center; font-weight:700; } .pos { color:var(--pos); } .neg { color:var(--neg); }
-  .row { display:flex; gap:8px; align-items:center; } .row > * { flex:1; }
-  .hand { border-top:1px solid var(--line); padding:8px 0; display:flex; justify-content:space-between; gap:8px; }
-  .toast { position:fixed; left:14px; right:14px; bottom:calc(16px + env(safe-area-inset-bottom)); background:#2a2640; border:1px solid var(--acc); border-radius:12px; padding:12px; display:none; }
-  .seg { display:flex; gap:6px; } .seg button { margin:0; background:#2a2640; color:var(--text); border:1px solid var(--line); } .seg button.on { background:var(--acc); color:#120f1d; }
+  .hand { border-top:1px solid var(--line); padding:8px 0; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .toast { position:fixed; left:14px; right:14px; bottom:calc(16px + env(safe-area-inset-bottom)); background:var(--chip); border:1px solid var(--acc); border-radius:12px; padding:12px; display:none; z-index:30; }
+  details > summary { cursor:pointer; list-style:none; } details > summary::-webkit-details-marker { display:none; }
   ol { padding-left:20px; } li { margin:4px 0; }
-  #lg:not(:empty) { position:fixed; inset:0; z-index:5; background:var(--bg); overflow:auto; padding:12px 12px calc(40px + env(safe-area-inset-bottom)); }
-  .lg-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-  .lg-sec { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; margin:10px 0; }
-  .lg-lab { font-size:14px; color:var(--mute); margin-bottom:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; } .lg-lab.mt { margin-top:10px; }
-  .lg-chips { display:flex; flex-wrap:wrap; gap:6px; } .lg-chips button, .chip { width:auto; margin:0; padding:10px 12px; background:#2a2640; color:var(--text); border:1px solid var(--line); }
-  .chip.on { background:var(--acc); color:#120f1d; } button:disabled { opacity:.4; }
+  /* the hand logger */
+  #lg:not(:empty) { position:fixed; inset:0; z-index:5; background:var(--bg); overflow:auto; padding:10px 10px calc(30px + env(safe-area-inset-bottom)); }
+  .lg-top { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .lg-sec { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px; margin:8px 0; }
+  .lg-lab { font-size:14px; color:var(--mute); margin-bottom:7px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; } .lg-lab.mt { margin-top:9px; }
+  .lg-chips { display:flex; flex-wrap:wrap; gap:6px; }
   .lg-ranks { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; } .lg-suits { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:6px; }
-  .rk, .st { margin:0; padding:12px 0; background:#2a2640; color:var(--text); border:1px solid var(--line); font-size:19px; } .rk.on { background:var(--acc); color:#120f1d; }
+  .rk, .st { margin:0; padding:12px 0; background:var(--chip); color:var(--text); border:1px solid var(--line); font-size:19px; touch-action:none; } .rk.on { background:var(--acc); color:#120f1d; }
   .st { font-size:24px; } .s-h, .s-d { color:#ff8a96; }
-  .cd { display:inline-block; min-width:34px; text-align:center; padding:4px 6px; border-radius:7px; background:#f2f0fa; color:#14121f; font-weight:700; } .cd.red { color:#c8102e; } .cd.blank { background:#2a2640; color:var(--mute); }
-  .lg-actor { font-size:20px; margin:4px 0 8px; } .lg-acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; } .act { margin:0; } .act.fold { background:#2a2640; color:var(--text); border:1px solid var(--line); }
+  .cd { display:inline-block; min-width:34px; text-align:center; padding:4px 6px; border-radius:7px; background:#f2f0fa; color:#14121f; font-weight:700; } .cd.red { color:#c8102e; } .cd.blank { background:var(--chip); color:var(--mute); }
+  .lg-actor { font-size:20px; margin:2px 0 8px; } .lg-acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; } .act { margin:0; touch-action:none; } .act.fold { background:var(--chip); color:var(--text); border:1px solid var(--line); }
+  .lg-hold { font-size:13px; color:var(--mute); text-align:center; margin-top:6px; }
   .lg-log { margin:8px 2px; line-height:1.6; }
+  /* press and hold: the circle of choices */
+  .rad { position:fixed; inset:0; z-index:40; background:rgba(10,8,18,.55); }
+  .rad-c { position:absolute; width:0; height:0; }
+  .rad-hub { position:absolute; left:-30px; top:-30px; width:60px; height:60px; border-radius:50%; background:var(--panel); border:2px solid var(--acc); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:20px; }
+  .rad-i { position:absolute; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:50%; background:var(--chip); border:1px solid var(--line); color:var(--text); display:flex; align-items:center; justify-content:center; text-align:center; font-weight:700; font-size:14px; line-height:1.1; padding:0; transition:transform .08s; }
+  .rad-i.big { font-size:30px; } .rad-i.red { color:#ff8a96; } .rad-i.hot { background:var(--acc); color:#120f1d; transform:scale(1.15); }
 </style>
 </head>
 <body>
@@ -57,80 +69,111 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* storage blocked: kept while the page is open */ } }
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(x) { var n = parseFloat(String(x == null ? '' : x).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : null; }
+  function r2(x) { return Math.round(x * 100) / 100; }
   function pad(n) { return String(n).padStart(2, '0'); }
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function clock(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60); }
   function toast(t) { var el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { el.style.display = 'none'; }, 3500); }
   var app = document.getElementById('app');
-  var GAMES = ['Cash', 'MTT'], POS = ['UTG', 'UTG+1', 'MP', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'], TAGS = ['', 'Leak', 'Cooler', 'Hero call', 'Good fold', 'Bluff', 'Value missed', 'Tilt', 'Review later'];
-  var opt = function (list, cur) { return list.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); };
+  var POS = ['UTG', 'UTG+1', 'MP', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'], TAGS = ['Leak', 'Cooler', 'Hero call', 'Good fold', 'Bluff', 'Value missed', 'Tilt', 'Review later'];
+  var VENUES = ['Casino', 'Card room', 'Home game', 'Festival'], CUR = { GBP: '£', EUR: '€', USD: '$' };
+  var CASH = ['25p/50p', '50p/1', '1/1', '1/2', '1/3', '2/5', '5/10'], MTT = ['10', '20', '30', '50', '100', '150', '250', '500', '1000'];
+  // the big blind from the stakes: "1/2" -> 2, "25p/50p" -> 0.5
+  function bbOf(stakes) { var p = String(stakes || '').split('/'); var x = p[p.length - 1] || ''; var n = num(x); if (n == null) return null; return /p$/i.test(x.trim()) ? n / 100 : n; }
+  function money(v, cur) { return (CUR[cur] || '') + (Math.round(v * 100) % 100 ? r2(v).toFixed(2) : Math.round(v)); }
+  function chip(attr, val, label, on) { return '<button class="chip' + (on ? ' on' : '') + '" ' + attr + '="' + esc(val) + '">' + esc(label) + '</button>'; }
+  function stepper(key, val, steps, fmt) { return '<div class="stp" data-stp="' + key + '">' + steps.slice().reverse().map(function (d) { return '<button class="chip" data-d="-' + d + '">−' + d + '</button>'; }).join('') + '<b>' + fmt(val) + '</b>' + steps.map(function (d) { return '<button class="chip" data-d="' + d + '">+' + d + '</button>'; }).join('') + '</div>'; }
+  function wireStep(root, key, get, set, min) { var el = root.querySelector('[data-stp="' + key + '"]'); if (!el) return; el.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { set(Math.max(min == null ? 0 : min, r2((get() || 0) + parseFloat(b.dataset.d)))); }; }); }
+  function scale(attr, from, to, cur) { var h = '<div class="scale">'; for (var i = from; i <= to; i++) h += chip(attr, i, String(i), String(cur) === String(i)); return h + '</div>'; }
 
-  // money lost so far: buy-ins and rebuys minus the chips in front of you (null until you enter your chips)
-  function lossNow(s) { var st = num(s.stack); return st == null ? null : Math.round((spent(s) - st) * 100) / 100; }
   function spent(s) { return (num(s.buyin) || 0) + s.rebuys.reduce(function (a, b) { return a + (num(b) || 0); }, 0); }
   function draw() {
     var m = load(), s = m.s;
-    if (!s) {
-      app.innerHTML = '<div class="card"><h2>New live session</h2>' +
-        '<label for="v">Venue</label><input id="v" placeholder="e.g. the casino or home game" value="' + esc(m.lastVenue || '') + '">' +
-        '<div class="two"><div><label for="g">Game</label><select id="g">' + opt(GAMES, m.lastGame || 'Cash') + '</select></div><div><label for="k">Stakes or buy-in</label><input id="k" placeholder="1/2 or 50" value="' + esc(m.lastStakes || '') + '"></div></div>' +
-        '<div class="two"><div><label for="b">Buy-in</label><input id="b" type="number" inputmode="decimal" step="any"></div><div><label for="c">Currency</label><select id="c">' + opt(['GBP', 'EUR', 'USD'], m.lastCur || 'GBP') + '</select></div></div>' +
-        '<div class="two"><div><label for="bb">Big blind</label><input id="bb" type="number" inputmode="decimal" step="any" value="' + esc(m.lastBB || '') + '"></div><div><label for="sl">Stop-loss</label><input id="sl" type="number" inputmode="decimal" step="any" value="' + esc(m.lastSL || '') + '"></div></div>' +
-        '<button id="go">Start the session</button></div>' + sentHtml(m) + helpHtml();
-      document.getElementById('go').onclick = function () {
-        var v = function (id) { return document.getElementById(id).value.trim(); };
-        m.s = { id: 'PH-' + Date.now(), start: Date.now(), venue: v('v'), game: v('g'), stakes: v('k'), buyin: v('b'), cur: v('c'), bb: v('bb'), sl: v('sl'), rebuys: [], hands: [], tilt: '', energy: '', notes: '' };
-        Object.assign(m, { lastVenue: m.s.venue, lastGame: m.s.game, lastStakes: m.s.stakes, lastCur: m.s.cur, lastBB: m.s.bb, lastSL: m.s.sl }); save(); draw();
-      };
-      wireSent(); return;
-    }
-    var ms = (s.end || Date.now()) - s.start, sp = spent(s), sl = num(s.sl), co = num(s.cashout);
-    app.innerHTML = '<div class="card"><div class="mute small">' + esc(s.venue || 'Live game') + ' · ' + esc(s.game) + ' ' + esc(s.stakes) + ' · since ' + hm(new Date(s.start)) + '</div>' +
-      '<div class="clock" id="clk">' + clock(ms) + '</div><div class="small mute" style="text-align:center">In for ' + sp + ' ' + esc(s.cur) + (sl ? ' · stop-loss ' + sl : '') + '</div>' +
-      (lossNow(s) != null && sl && lossNow(s) >= sl && !s.end ? '<div class="neg small" style="text-align:center;margin-top:6px">You are down ' + lossNow(s) + ' ' + esc(s.cur) + ': your stop-loss. Finish this hand and leave the table.</div>' : '') +
-      '<div class="row"><input id="rb" type="number" inputmode="decimal" step="any" placeholder="Rebuy or top-up"><button class="ghost small" id="addrb">Add</button></div>' +
-      '<div class="row" style="margin-top:8px"><input id="stk" type="number" inputmode="decimal" step="any" placeholder="Chips in front of me now" value="' + esc(s.stack || '') + '"><button class="ghost small" id="setstk">Update</button></div>' +
-      '<div class="small mute" style="margin-top:6px">' + (s.stack !== undefined && s.stack !== '' ? (lossNow(s) > 0 ? 'Down ' + lossNow(s) : 'Up ' + (-lossNow(s))) + ' ' + esc(s.cur) + ' (from your chips, ' + new Date(s.stackAt || Date.now()).toTimeString().slice(0, 5) + ').' : 'Update your chips now and then: the stop-loss is checked against what you have lost, not what you have bought in for.') + '</div></div>' +
-      '<div class="card"><h2>Hands to remember</h2><button id="logh">Log a hand (tap the cards and the action)</button>' +
-      '<details class="small"><summary class="mute">Or just a quick note</summary><div class="two"><div><label for="hc">Your cards</label><input id="hc" placeholder="e.g. AhKd" autocapitalize="off"></div><div><label for="hp">Seat</label><select id="hp">' + opt([''].concat(POS)) + '</select></div></div>' +
-      '<div class="two"><div><label for="hr">Won or lost (bb)</label><input id="hr" type="number" inputmode="decimal" step="any" placeholder="e.g. -25"></div><div><label for="ht">Tag</label><select id="ht">' + opt(TAGS) + '</select></div></div>' +
-      '<label for="hn">What happened</label><textarea id="hn" placeholder="Board, the action, what you would do next time"></textarea><button class="ghost" id="addh">Save this note</button></details>' +
-      s.hands.map(function (h, i) { return '<div class="hand"><span>' + (h.flag ? '★ ' : '') + '<b>' + esc(h.cards || '?') + '</b> ' + esc(h.pos) + (h.raw ? ' <span class="mute small">replayable</span>' : '') + ' <span class="mute small">' + esc(h.note).slice(0, 60) + '</span></span><span class="' + (num(h.bb) > 0 ? 'pos' : num(h.bb) < 0 ? 'neg' : '') + '">' + esc(h.bb) + '</span><button class="ghost small" data-del="' + i + '">x</button></div>'; }).join('') + '</div>' +
-      '<div class="card"><h2>Finish</h2><div class="two"><div><label for="co">Cash-out</label><input id="co" type="number" inputmode="decimal" step="any" value="' + esc(s.cashout || '') + '"></div><div><label for="hd">Hands (about)</label><input id="hd" type="number" inputmode="numeric" value="' + esc(s.handsPlayed || '') + '"></div></div>' +
-      '<div class="two"><div><label for="ti">Tilt (0-10)</label><input id="ti" type="number" inputmode="numeric" min="0" max="10" value="' + esc(s.tilt) + '"></div><div><label for="en">Energy (1-10)</label><input id="en" type="number" inputmode="numeric" min="1" max="10" value="' + esc(s.energy) + '"></div></div>' +
-      '<label for="no">Notes</label><textarea id="no">' + esc(s.notes) + '</textarea>' +
-      (co != null ? '<div class="res ' + (co - sp >= 0 ? 'pos' : 'neg') + '">' + (co - sp >= 0 ? '+' : '') + (Math.round((co - sp) * 100) / 100) + ' ' + esc(s.cur) + '</div>' : '') +
+    if (!s) return drawStart(m);
+    var ms = (s.end || Date.now()) - s.start, sp = spent(s), bb = num(s.bb) || 1, cur = s.cur;
+    if (s.stack == null || s.stack === '') s.stack = sp;
+    if (s.cashout == null || s.cashout === '') s.cashout = '';
+    var stepM = s.game === 'MTT' ? [1000, 5000] : [bb * 5, bb * 25].map(r2), co = num(s.cashout), est = Math.max(10, Math.round(ms / 3600000 * 28 / 5) * 5);
+    if (s.handsPlayed == null || s.handsPlayed === '') s.handsPlayed = est;
+    app.innerHTML = '<div class="card"><div class="mute small">' + esc(s.venue || 'Live game') + ' · ' + esc(s.game === 'MTT' ? 'Tournament ' + money(num(s.stakes) || 0, cur) : s.stakes) + ' · ' + s.max + '-max · since ' + hm(new Date(s.start)) + '</div>' +
+      '<div class="clock" id="clk">' + clock(ms) + '</div><div class="small mute" style="text-align:center">In for ' + money(sp, cur) + (s.rebuys.length ? ' (' + s.rebuys.length + ' rebuy' + (s.rebuys.length > 1 ? 's' : '') + ')' : '') + '</div>' +
+      '<div class="lab">Rebuy or top-up</div><div class="chips">' + (s.game === 'MTT' ? [num(s.stakes) || 0] : [r2((num(s.buyin) || bb * 100) / 2), num(s.buyin) || bb * 100]).map(function (v, i) { return chip('data-rb', v, '+ ' + money(v, cur) + (s.game === 'MTT' ? ' re-entry' : i ? ' (a buy-in)' : ' (half)'), false); }).join('') + (s.rebuys.length ? '<button class="chip" id="rbundo">Undo</button>' : '') + '</div>' +
+      (s.game === 'MTT' ? '' : '<div class="lab">Chips in front of me</div>' + stepper('stack', num(s.stack), stepM, function (v) { return money(v, cur); }) +
+        '<div class="small mute" style="text-align:center;margin-top:4px">' + (num(s.stack) - sp >= 0 ? '<span class="pos">Up ' + money(num(s.stack) - sp, cur) + '</span>' : '<span class="neg">Down ' + money(sp - num(s.stack), cur) + '</span>') + '</div>') + '</div>' +
+      '<div class="card"><h2>Hands to remember</h2><button id="logh">Log a hand</button><div class="small mute" style="margin-top:6px">Tap, or press and hold a card or an action for a circle of choices.</div>' +
+      '<details class="small" style="margin-top:10px"><summary class="mute">Or just a quick note ▾</summary><div class="lab">Seat</div><div class="chips">' + POS.map(function (p) { return chip('data-qp', p, p, m.qp === p); }).join('') + '</div>' +
+      '<div class="lab">Won or lost (bb)</div>' + stepper('qr', num(m.qr) || 0, [5, 25], function (v) { return (v > 0 ? '+' : '') + v; }) +
+      '<div class="lab">Tag</div><div class="chips">' + TAGS.map(function (t) { return chip('data-qt', t, t, m.qt === t); }).join('') + '</div>' +
+      '<div class="lab">What happened</div><textarea id="hn" placeholder="Board, the action, what you would do next time"></textarea><button class="ghost" id="addh">Save this note</button></details>' +
+      s.hands.map(function (h, i) { return '<div class="hand"><span>' + (h.flag ? '★ ' : '') + '<b>' + esc(h.cards || '?') + '</b> ' + esc(h.pos) + (h.raw ? ' <span class="mute small">replayable</span>' : '') + ' <span class="mute small">' + esc(h.note).slice(0, 50) + '</span></span><span class="' + (num(h.bb) > 0 ? 'pos' : num(h.bb) < 0 ? 'neg' : '') + '">' + esc(h.bb) + '</span><button class="ghost small" data-del="' + i + '">×</button></div>'; }).join('') + '</div>' +
+      '<div class="card"><h2>Finish</h2><div class="lab">' + (s.game === 'MTT' ? 'Prize won' : 'Cash-out') + '</div>' + (co == null ? '<div class="chips">' + (s.game === 'MTT' ? chip('data-co', 0, 'No cash', false) : chip('data-co', num(s.stack), money(num(s.stack), cur) + ' (my chips)', false)) + '<button class="chip" data-co="set">Other amount</button></div>' : stepper('cashout', co, s.game === 'MTT' ? [10, 100] : stepM, function (v) { return money(v, cur); })) +
+      '<div class="lab">Hands played (about)</div>' + stepper('handsPlayed', num(s.handsPlayed), [5, 25], function (v) { return String(v); }) +
+      '<div class="lab">Tilt (0 calm, 10 steaming)</div>' + scale('data-ti', 0, 10, s.tilt) +
+      '<div class="lab">Energy (0 empty, 10 sharp)</div>' + scale('data-en', 0, 10, s.energy) +
+      '<div class="lab">Notes</div><textarea id="no">' + esc(s.notes) + '</textarea>' +
+      (co != null ? '<div class="res ' + (co - sp >= 0 ? 'pos' : 'neg') + '">' + (co - sp >= 0 ? '+' : '−') + money(Math.abs(co - sp), cur) + '</div>' : '') +
       '<button id="send">' + (s.end ? 'Send to my journal' : 'End and send to my journal') + '</button><button class="ghost" id="discard">Discard this session</button></div>';
-    var keep = function (id, k) { var el = document.getElementById(id); el.onchange = function () { s[k] = el.value; save(); if (k === 'cashout') draw(); }; };
-    keep('co', 'cashout'); keep('hd', 'handsPlayed'); keep('ti', 'tilt'); keep('en', 'energy'); keep('no', 'notes');
-    document.getElementById('setstk').onclick = function () { var x = document.getElementById('stk').value; if (num(x) == null) return; s.stack = x; s.stackAt = Date.now(); save(); draw(); };
-    document.getElementById('addrb').onclick = function () { var x = document.getElementById('rb').value; if (num(x) == null) return; s.rebuys.push(x); save(); toast('Rebuy of ' + x + ' added.'); draw(); };
-    document.getElementById('addh').onclick = function () { var g = function (id) { return document.getElementById(id).value.trim(); }; if (!g('hc') && !g('hn')) { toast('Add your cards or a note.'); return; } s.hands.push({ at: Date.now(), cards: g('hc'), pos: g('hp'), bb: g('hr'), tag: g('ht'), note: g('hn') }); save(); toast('Hand saved.'); draw(); };
+    var set = function (k, v) { s[k] = v; save(); draw(); };
+    app.querySelectorAll('[data-rb]').forEach(function (b) { b.onclick = function () { s.rebuys.push(b.dataset.rb); if (s.game !== 'MTT') s.stack = r2(num(s.stack) + num(b.dataset.rb)); save(); toast('Added ' + money(num(b.dataset.rb), cur) + '.'); draw(); }; });
+    var u = document.getElementById('rbundo'); if (u) u.onclick = function () { var x = s.rebuys.pop(); if (s.game !== 'MTT') s.stack = r2(num(s.stack) - num(x)); save(); draw(); };
+    wireStep(app, 'stack', function () { return num(s.stack); }, function (v) { s.stack = v; s.stackAt = Date.now(); save(); draw(); });
+    wireStep(app, 'cashout', function () { return num(s.cashout); }, function (v) { set('cashout', v); });
+    wireStep(app, 'handsPlayed', function () { return num(s.handsPlayed); }, function (v) { set('handsPlayed', v); });
+    wireStep(app, 'qr', function () { return num(m.qr) || 0; }, function (v) { m.qr = v; save(); draw(); app.querySelector('details').open = true; }, -100000);
+    app.querySelectorAll('[data-co]').forEach(function (b) { b.onclick = function () { set('cashout', b.dataset.co === 'set' ? (s.game === 'MTT' ? 0 : num(s.stack)) : num(b.dataset.co)); }; });
+    app.querySelectorAll('[data-ti]').forEach(function (b) { b.onclick = function () { set('tilt', b.dataset.ti); }; });
+    app.querySelectorAll('[data-en]').forEach(function (b) { b.onclick = function () { set('energy', b.dataset.en); }; });
+    app.querySelectorAll('[data-qp]').forEach(function (b) { b.onclick = function () { m.qp = m.qp === b.dataset.qp ? '' : b.dataset.qp; save(); draw(); app.querySelector('details').open = true; }; });
+    app.querySelectorAll('[data-qt]').forEach(function (b) { b.onclick = function () { m.qt = m.qt === b.dataset.qt ? '' : b.dataset.qt; save(); draw(); app.querySelector('details').open = true; }; });
+    document.getElementById('no').onchange = function (e) { s.notes = e.target.value; save(); };
+    document.getElementById('addh').onclick = function () { var n = document.getElementById('hn').value.trim(); if (!n && !m.qp && !m.qt) { toast('Pick a seat or tag, or add a note.'); return; } s.hands.push({ at: Date.now(), cards: '', pos: m.qp || '', bb: m.qr ? String(m.qr) : '', tag: m.qt || '', note: n }); m.qp = ''; m.qt = ''; m.qr = 0; save(); toast('Note saved.'); draw(); };
     document.getElementById('logh').onclick = function () {
-      var lg = document.getElementById('lg'); s.loggerPrefs = s.loggerPrefs || { max: 9, stack: 100 };
+      var lg = document.getElementById('lg'); s.loggerPrefs = Object.assign({ max: s.max || 9, stack: s.game === 'MTT' ? 50 : Math.min(300, Math.max(20, Math.round((num(s.stack) || spent(s)) / bb / 10) * 10 || 100)) }, s.loggerPrefs || {});
       window.PJLOG.open(lg, s, function (h) {
         var need = { P: 0, F: 3, T: 4, R: 5, S: 5 }, last = h.acts.length ? h.acts[h.acts.length - 1].st : 'P';
         var full = h.cards.length === 2 && h.board.length >= (need[last] || 0) && !h.skipBoard;
         s.hands.push({ at: h.at, cards: h.cards.join(''), pos: h.pos, bb: String(h.resultBB), tag: h.flag ? 'Review later' : '', note: [h.note, h.tex.length ? 'Board: ' + h.tex.join(', ') : ''].filter(Boolean).join(' · '),
           raw: full ? window.PJLOG.toHH(h, s) : '', potType: h.potType, eff: h.stack, flag: h.flag, board: h.board.join(' ') });
-        s.loggerPrefs.pos = h.pos; save(); toast('Hand saved.');
+        s.loggerPrefs.pos = h.pos; s.loggerPrefs.stack = h.stack; save(); toast('Hand saved.');
       });
       lg.addEventListener('closed', function () { draw(); }, { once: true });
     };
     app.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { s.hands.splice(+b.dataset.del, 1); save(); draw(); }; });
     document.getElementById('discard').onclick = function (e) { if (e.target.dataset.sure !== '1') { e.target.dataset.sure = '1'; e.target.textContent = 'Tap again to discard'; return; } m.s = null; save(); draw(); };
-    document.getElementById('send').onclick = function () { if (!s.end) { s.end = Date.now(); save(); } send(s); };
+    document.getElementById('send').onclick = function () { s.notes = document.getElementById('no').value; if (!s.end) { s.end = Date.now(); save(); } send(s); };
+  }
+  // a new session, all by taps: where, what, how much, which table
+  function drawStart(m) {
+    var d = m.draft = m.draft || { venue: m.lastVenue || 'Casino', game: m.lastGame || 'Cash', stakes: m.lastStakes || '1/2', cur: m.lastCur || 'GBP', max: m.lastMax || 9, depth: 100 };
+    var bb = bbOf(d.stakes) || 1, venues = (m.venues || []).concat(VENUES).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).slice(0, 8);
+    var buyin = d.game === 'MTT' ? num(d.stakes) : r2(bb * d.depth);
+    app.innerHTML = '<div class="card"><h2>New live session</h2>' +
+      '<div class="lab">Where</div><div class="chips">' + venues.map(function (v) { return chip('data-venue', v, v, d.venue === v); }).join('') + '<button class="chip" id="vname">＋ Name it</button></div>' +
+      '<div id="vbox" style="display:none;margin-top:8px"><input id="v" placeholder="Venue name" value=""></div>' +
+      '<div class="lab">Game</div><div class="chips">' + chip('data-game', 'Cash', 'Cash game', d.game === 'Cash') + chip('data-game', 'MTT', 'Tournament', d.game === 'MTT') + '</div>' +
+      '<div class="lab">Currency</div><div class="chips">' + Object.keys(CUR).map(function (c) { return chip('data-cur', c, CUR[c] + ' ' + c, d.cur === c); }).join('') + '</div>' +
+      '<div class="lab">' + (d.game === 'MTT' ? 'Buy-in' : 'Stakes') + '</div><div class="chips">' + (d.game === 'MTT' ? MTT.map(function (x) { return chip('data-stakes', x, money(+x, d.cur), d.stakes === x); }) : CASH.map(function (x) { return chip('data-stakes', x, x.indexOf('p') >= 0 ? x : (CUR[d.cur] || '') + x.replace('/', '/' + (CUR[d.cur] || '')), d.stakes === x); })).join('') + '</div>' +
+      (d.game === 'MTT' ? '' : '<div class="lab">Buy-in</div><div class="chips">' + [40, 60, 100, 150, 200, 300].map(function (n) { return chip('data-depth', n, money(r2(bb * n), d.cur) + ' · ' + n + 'bb', d.depth === n); }).join('') + '</div>') +
+      '<div class="lab">Table</div><div class="chips">' + [6, 8, 9, 10].map(function (n) { return chip('data-max', n, n + '-handed', +d.max === n); }).join('') + '</div>' +
+      '<button id="go">Start: ' + esc(d.venue) + ', ' + (d.game === 'MTT' ? 'tournament ' : '') + money(buyin || 0, d.cur) + ' in</button></div>' + sentHtml(m) + helpHtml();
+    var pick = function (attr, k, n) { app.querySelectorAll('[' + attr + ']').forEach(function (b) { b.onclick = function () { var v = b.getAttribute(attr); d[k] = n ? +v : v; if (k === 'game') d.stakes = v === 'MTT' ? '50' : (m.lastStakes && m.lastStakes.indexOf('/') > 0 ? m.lastStakes : '1/2'); save(); drawStart(m); }; }); };
+    pick('data-venue', 'venue'); pick('data-game', 'game'); pick('data-cur', 'cur'); pick('data-stakes', 'stakes'); pick('data-depth', 'depth', 1); pick('data-max', 'max', 1);
+    document.getElementById('vname').onclick = function () { var b = document.getElementById('vbox'); b.style.display = 'block'; var i = document.getElementById('v'); i.focus(); i.onchange = function () { if (i.value.trim()) { d.venue = i.value.trim(); m.venues = [d.venue].concat((m.venues || []).filter(function (x) { return x !== d.venue; })).slice(0, 6); save(); drawStart(m); } }; };
+    document.getElementById('go').onclick = function () {
+      m.s = { id: 'PH-' + Date.now(), start: Date.now(), venue: d.venue, game: d.game, stakes: d.stakes, buyin: buyin, cur: d.cur, bb: d.game === 'MTT' ? '' : bb, max: d.max, rebuys: [], hands: [], tilt: '', energy: '', notes: '', loggerPrefs: { max: d.max, stack: d.game === 'MTT' ? 50 : d.depth } };
+      Object.assign(m, { lastVenue: d.venue, lastGame: d.game, lastStakes: d.stakes, lastCur: d.cur, lastMax: d.max }); m.draft = null; save(); draw();
+    };
+    wireSent();
   }
   // The file the journal reads from <backup folder>/inbox: the same layout as the app's own inbox bundles.
   function bundle(s) {
-    var d = new Date(s.start), e = new Date(s.end), sp = spent(s), co = num(s.cashout);
-    var res = co != null ? co - sp : null;
-    var session = { 'Session ID': s.id, Date: ymd(d), Start: hm(d), End: hm(e), Type: 'Live', 'Site or venue': s.venue || 'Live game', Game: s.game, 'Stakes or buy-in': s.stakes, Currency: s.cur, Tables: 1,
-      Hands: s.handsPlayed || '', 'Big blind': s.bb || '', 'Buy-ins total': sp || '', 'Cash-out': s.cashout || '', 'Tilt (0-10)': s.tilt, 'Energy (1-10)': s.energy,
-      'Stop-loss kept': num(s.sl) ? (res != null && res < -num(s.sl) ? 'No' : 'Yes') : '', Notes: [s.notes, 'Logged on my phone' + (s.rebuys.length ? ' (' + s.rebuys.length + ' rebuys)' : '') + '.'].filter(Boolean).join(' ') };
+    var d = new Date(s.start), e = new Date(s.end), sp = spent(s), stakesTxt = s.game === 'MTT' ? String(s.stakes) : String(s.stakes).replace(/(\d+)p/g, function (x, n) { return String(n / 100); });
+    var session = { 'Session ID': s.id, Date: ymd(d), Start: hm(d), End: hm(e), Type: 'Live', 'Site or venue': s.venue || 'Live game', Game: s.game, 'Stakes or buy-in': stakesTxt, Currency: s.cur, Tables: 1,
+      Hands: s.handsPlayed || '', 'Big blind': s.bb || '', 'Buy-ins total': sp || '', 'Cash-out': s.cashout === '' || s.cashout == null ? '' : s.cashout, 'Tilt (0-10)': s.tilt, 'Energy (1-10)': s.energy,
+      Notes: [s.notes, 'Logged on my phone' + (s.rebuys.length ? ' (' + s.rebuys.length + ' rebuys)' : '') + '.'].filter(Boolean).join(' ') };
     Object.keys(session).forEach(function (k) { if (session[k] === '' || session[k] == null) delete session[k]; });
-    var hands = s.hands.map(function (h, i) { var r = { 'Hand ID': s.id + '-' + (i + 1), 'Session ID': s.id, Date: ymd(new Date(h.at)), Site: s.venue || 'Live game', Game: s.game, Stakes: s.stakes, Position: h.pos, 'Hero cards': h.cards, 'Result (bb)': h.bb, Tag: h.tag, 'Review note': h.note, Reviewed: 'No', 'Effective stack (bb)': h.eff, _raw: h.raw };
+    var hands = s.hands.map(function (h, i) { var r = { 'Hand ID': s.id + '-' + (i + 1), 'Session ID': s.id, Date: ymd(new Date(h.at)), Site: s.venue || 'Live game', Game: s.game, Stakes: stakesTxt, Position: h.pos, 'Hero cards': h.cards, 'Result (bb)': h.bb, Tag: h.tag, 'Review note': h.note, Reviewed: 'No', 'Effective stack (bb)': h.eff, _raw: h.raw };
       Object.keys(r).forEach(function (k) { if (r[k] === '' || r[k] == null) delete r[k]; }); return r; });
     return { format: 1, from: 'phone', mode: 'merge', made: new Date().toISOString(), tables: { Sessions: [session], Hands: hands } };
   }
@@ -143,11 +186,11 @@
   }
   function sentHtml(m) { if (!(m.sent || []).length) return ''; return '<div class="card"><h2>Sent</h2>' + m.sent.slice(0, 5).map(function (x) { return '<div class="hand"><span>' + esc(x.venue || 'Live game') + '</span><span class="mute small">' + ymd(new Date(x.at)) + '</span></div>'; }).join('') + (m.last ? '<button class="ghost" id="again">Send the last one again</button>' : '') + '</div>'; }
   function wireSent() { var b = document.getElementById('again'); if (b) b.onclick = function () { var m = load(); var t = m.last; var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = m.sent[0].name; document.body.appendChild(a); a.click(); a.remove(); }; }
-  function helpHtml() { return '<div class="card small"><h2>How it reaches your journal</h2><ol><li>Add this page to your home screen (Share, then Add to Home Screen) so it opens with no signal.</li><li>When you finish, tap "Send to my journal" and save the file to Google Drive, in the <b>inbox</b> folder inside your journal\'s backup folder.</li><li>On your computer, the Poker Journal adds it the next time it starts or when you press Sync. It shows in Sessions and Hand review.</li></ol></div>'; }
+  function helpHtml() { return '<details class="card small"><summary><b>How it reaches your journal</b> ▾</summary><ol><li>Add this page to your home screen (Share, then Add to Home Screen) so it opens with no signal.</li><li>When you finish, tap "Send to my journal" and save the file to Google Drive, in the <b>inbox</b> folder inside your journal\'s backup folder.</li><li>On your computer, the Poker Journal adds it the next time it starts or when you press Sync. It shows in Sessions and Hand review.</li></ol></details>'; }
   draw();
   setInterval(function () { var s = load().s, c = document.getElementById('clk'); if (s && c && !s.end) c.textContent = clock(Date.now() - s.start); }, 1000);
   if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) { /* no offline copy */ } }
-  window.PJPHONE = { bundle: bundle, load: load };
+  window.PJPHONE = { bundle: bundle, load: load, bbOf: bbOf };
 })();
 </script>
 </body>

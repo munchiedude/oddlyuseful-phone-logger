@@ -96,21 +96,23 @@
     function draw() {
       var a = actor(h), need = h.cards.length < 2, boardNeed = !h.done && h.street !== 'P' && h.board.length < { F: 3, T: 4, R: 5 }[h.street];
       var html = '<div class="lg-top"><button class="ghost small" id="lg-x">Close</button><span class="mute small">' + esc(s.stakes || '') + ' · ' + h.stack + 'bb · ' + h.max + '-max</span><button class="ghost small" id="lg-flag">' + (h.flag ? '★ Flagged' : '☆ Flag') + '</button></div>';
-      html += '<div class="lg-sec"><div class="lg-lab">Your seat</div><div class="lg-chips">' + h.seats.map(function (p) { return '<button class="chip' + (p === h.pos ? ' on' : '') + '" data-pos="' + p + '"' + (h.acts.length ? ' disabled' : '') + '>' + p + '</button>'; }).join('') + '</div></div>';
+      if (!h.acts.length) html += '<div class="lg-sec"><div class="lg-lab">Your seat</div><div class="lg-chips">' + h.seats.map(function (p) { return '<button class="chip' + (p === h.pos ? ' on' : '') + '" data-pos="' + p + '">' + p + '</button>'; }).join('') + '</div>' +
+        '<div class="lg-lab mt">Effective stack</div><div class="lg-chips">' + [15, 25, 40, 60, 100, 150, 200, 300].map(function (n) { return '<button class="chip' + (n === h.stack ? ' on' : '') + '" data-stack="' + n + '">' + n + 'bb</button>'; }).join('') + '</div></div>';
       html += '<div class="lg-sec"><div class="lg-lab">Your cards ' + card(h.cards[0]) + card(h.cards[1]) + (h.cards.length ? ' <button class="ghost small" id="lg-cc">Clear</button>' : '') + '</div>' + (need || (pick && !pick.b) ? picker() : '') + '</div>';
       if (!need) {
         if (boardNeed) html += '<div class="lg-sec"><div class="lg-lab">' + { F: 'Flop', T: 'Turn', R: 'River' }[h.street] + ' ' + h.board.map(card).join('') + '</div>' + picker(true) + '<div class="lg-lab mt">or only its shape</div><div class="lg-chips">' + TEX.map(function (t) { return '<button class="chip' + (h.tex.indexOf(t) >= 0 ? ' on' : '') + '" data-tex="' + t + '">' + t + '</button>'; }).join('') + '</div><button class="ghost small" id="lg-skipb">Skip the cards</button></div>';
         else if (!h.done) {
           var L = h.live[a], call = r2(h.bet - L.put);
-          html += '<div class="lg-sec"><div class="lg-lab">' + { P: 'Preflop', F: 'Flop', T: 'Turn', R: 'River' }[h.street] + ' · pot ' + pot(h) + 'bb' + (h.board.length ? ' · ' + h.board.map(card).join('') : '') + '</div><div class="lg-actor">' + (a === h.pos ? '<b>You</b> (' + a + ')' : a) + ' to act</div>' +
-            '<div class="lg-acts"><button class="act fold" data-a="fold">Fold</button>' + (call > 0 ? '<button class="act" data-a="call">Call ' + call + '</button>' : '<button class="act" data-a="check">Check</button>') + '</div>' +
+          html += '<div class="lg-sec"><div class="lg-lab">' + { P: 'Preflop', F: 'Flop', T: 'Turn', R: 'River' }[h.street] + ' · pot ' + pot(h) + 'bb' + (h.board.length ? ' · ' + h.board.map(card).join('') : '') + '</div><div class="lg-actor" data-hold="act">' + (a === h.pos ? '<b>You</b> (' + a + ')' : a) + ' to act</div>' +
+            '<div class="lg-acts" data-hold="act"><button class="act fold" data-a="fold">Fold</button>' + (call > 0 ? '<button class="act" data-a="call">Call ' + call + '</button>' : '<button class="act" data-a="check">Check</button>') + '</div>' +
             '<div class="lg-chips">' + sizes(h).map(function (z) { return '<button class="chip" data-to="' + r2(z[1]) + '">' + (h.bet ? 'Raise ' : 'Bet ') + z[0] + '</button>'; }).join('') + '<button class="chip" data-to="999">All-in</button></div>' +
-            (h.street === 'P' && a !== h.pos ? '<button class="ghost small" id="lg-fold-round">Everyone folds to me</button>' : '') + '</div>';
+            (h.toAct.length > 1 ? '<div class="lg-lab mt">Folds round to</div><div class="lg-chips">' + h.toAct.slice(1).map(function (p) { return '<button class="chip" data-foldto="' + p + '">' + (p === h.pos ? 'Me (' + p + ')' : p) + '</button>'; }).join('') + '</div>' : '') +
+            '<div class="lg-hold">Press and hold Fold, Call or the player for every action in a circle.</div></div>';
         } else {
           var res = heroResult(h);
           html += '<div class="lg-sec"><div class="lg-lab">Result</div><div class="res ' + (res >= 0 ? 'pos' : 'neg') + '">' + (res >= 0 ? '+' : '') + res + ' bb</div>' +
             (!h.winner ? '<div class="lg-chips"><button class="chip' + (h.result != null && h.result >= 0 ? ' on' : '') + '" id="lg-won">I won</button><button class="chip' + (h.result != null && h.result < 0 ? ' on' : '') + '" id="lg-lost">I lost</button><button class="chip" id="lg-split">Split</button></div>' : '') +
-            '<label>Note (tap the microphone on your keyboard to talk)</label><textarea id="lg-note">' + esc(h.note) + '</textarea><button id="lg-save">Save this hand</button><button class="ghost" id="lg-same">Save and start the same spot</button></div>';
+            '<div class="lg-lab mt">Note (optional: tap the microphone on your keyboard to talk)</div><textarea id="lg-note">' + esc(h.note) + '</textarea><button id="lg-save">Save this hand</button><button class="ghost" id="lg-same">Save and start the same spot</button></div>';
         }
         html += '<div class="lg-log small mute">' + h.acts.map(function (x) { return (x.p === h.pos ? 'You' : x.p) + ' ' + x.a + (x.to ? ' ' + x.to : ''); }).join(' · ') + (h.acts.length ? ' <button class="ghost small" id="lg-undo">Undo</button>' : '') + '</div>';
       }
@@ -124,15 +126,18 @@
     function wire() {
       root.querySelectorAll('[data-pos]').forEach(function (b) { b.onclick = function () { h.pos = b.dataset.pos; s.loggerPrefs = Object.assign({}, s.loggerPrefs, { pos: h.pos }); draw(); }; });
       root.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () { pick = { r: b.dataset.r, b: b.dataset.b === '1' }; draw(); }; });
-      root.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { var c = pick.r + b.dataset.s; pick = null; if (b.dataset.b === '1') { h.board.push(c); if (h.allinRun && h.board.length >= 5) { h.done = true; } else if (h.allinRun && h.board.length === { F: 3, T: 4, R: 5 }[h.street]) nextStreet(h); } else if (h.cards.length < 2) h.cards.push(c); draw(); }; });
+      root.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { var c = pick.r + b.dataset.s; pick = null; addCard(c, b.dataset.b === '1'); draw(); }; });
       root.querySelectorAll('[data-tex]').forEach(function (b) { b.onclick = function () { var t = b.dataset.tex, i = h.tex.indexOf(t); if (i >= 0) h.tex.splice(i, 1); else h.tex.push(t); draw(); }; });
       root.querySelectorAll('[data-a]').forEach(function (b) { b.onclick = function () { act(h, b.dataset.a); draw(); }; });
       root.querySelectorAll('[data-to]').forEach(function (b) { b.onclick = function () { act(h, h.bet ? 'raise' : 'bet', +b.dataset.to); draw(); }; });
-      var f; if ((f = q('#lg-x'))) f.onclick = function () { root.innerHTML = ''; root.dispatchEvent(new Event('closed')); };
+      var f; root.querySelectorAll('[data-r],[data-s],[data-a],[data-to]').forEach(function (b) { var oc = b.onclick; b.onclick = function (e) { if (Date.now() < quietClick) { e.preventDefault(); return; } oc.call(b, e); }; });
+      if ((f = q('#lg-x'))) f.onclick = function () { root.innerHTML = ''; root.dispatchEvent(new Event('closed')); };
       if ((f = q('#lg-flag'))) f.onclick = function () { h.flag = !h.flag; draw(); };
       if ((f = q('#lg-cc'))) f.onclick = function () { h.cards = []; pick = null; draw(); };
       if ((f = q('#lg-skipb'))) f.onclick = function () { while (h.board.length < { F: 3, T: 4, R: 5 }[h.street]) h.board.push(''); h.board = h.board.filter(Boolean); h.skipBoard = true; if (h.allinRun) { h.done = true; } draw(); };
-      if ((f = q('#lg-fold-round'))) f.onclick = function () { while (actor(h) && actor(h) !== h.pos && !h.done) act(h, 'fold'); draw(); };
+      root.querySelectorAll('[data-foldto]').forEach(function (b) { b.onclick = function () { var t = b.dataset.foldto; while (actor(h) && actor(h) !== t && !h.done) act(h, 'fold'); draw(); }; });
+      root.querySelectorAll('[data-stack]').forEach(function (b) { b.onclick = function () { var c = h.cards, pos = h.pos, flag = h.flag; h = newHand({ max: h.max, pos: pos, stack: +b.dataset.stack }); h.cards = c; h.flag = flag; s.loggerPrefs = Object.assign({}, s.loggerPrefs, { stack: h.stack }); draw(); }; });
+      holds();
       if ((f = q('#lg-undo'))) f.onclick = function () { var keep = h.acts.slice(0, -1), cards = h.cards, board = h.board, tex = h.tex, pos = h.pos, flag = h.flag; h = newHand({ max: h.max, pos: pos, stack: h.stack }); h.cards = cards; h.tex = tex; h.flag = flag; keep.forEach(function (x) { if (x.st !== h.street && h.street !== 'S') { /* streets advance by themselves */ } act(h, x.a === 'allin' ? (h.bet ? 'raise' : 'bet') : x.a, x.a === 'allin' ? 999 : x.to); }); h.board = board.slice(0, { P: 0, F: 3, T: 4, R: 5, S: 5 }[h.street] || board.length); draw(); };
       if ((f = q('#lg-won'))) f.onclick = function () { h.result = r2(pot(h) - h.live[h.pos].tot); draw(); };
       if ((f = q('#lg-lost'))) f.onclick = function () { h.result = -h.live[h.pos].tot; draw(); };
@@ -140,6 +145,50 @@
       var done = function (again) { var n = q('#lg-note'); h.note = n ? n.value : ''; h.resultBB = heroResult(h); h.potType = potType(h); onSave(h); if (again) { var p = h.pos; h = newHand({ max: h.max, pos: p, stack: h.stack }); draw(); } else { root.innerHTML = ''; root.dispatchEvent(new Event('closed')); } };
       if ((f = q('#lg-save'))) f.onclick = function () { done(false); };
       if ((f = q('#lg-same'))) f.onclick = function () { done(true); };
+    }
+    // ---- press and hold: a circle of choices around your finger (slide to one and let go, or tap one)
+    var quietClick = 0;
+    function radial(x, y, hub, items, onPick) {
+      var o = document.createElement('div'); o.className = 'rad'; var c = document.createElement('div'); c.className = 'rad-c';
+      var R = items.length > 6 ? 108 : 92, cx = Math.min(innerWidth - R - 36, Math.max(R + 36, x)), cy = Math.min(innerHeight - R - 36, Math.max(R + 36, y));
+      c.style.left = cx + 'px'; c.style.top = cy + 'px'; c.innerHTML = '<div class="rad-hub">' + hub + '</div>';
+      items.forEach(function (it, i) { var ang = -Math.PI / 2 + i * 2 * Math.PI / items.length, b = document.createElement('button');
+        b.className = 'rad-i' + (it.cls ? ' ' + it.cls : ''); b.innerHTML = it.label; b.disabled = !!it.off; b.style.left = Math.cos(ang) * R + 'px'; b.style.top = Math.sin(ang) * R + 'px'; b.dataset.i = i;
+        b.onclick = function (e) { e.stopPropagation(); close(); onPick(it); }; c.appendChild(b); });
+      o.appendChild(c); document.body.appendChild(o);
+      var hot = null;
+      function close() { o.remove(); document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); }
+      function mv(e) { var dx = e.clientX - cx, dy = e.clientY - cy; if (Math.hypot(dx, dy) < 34) { setHot(null); return; }
+        var a = Math.atan2(dy, dx) + Math.PI / 2; if (a < 0) a += 2 * Math.PI; var i = Math.round(a / (2 * Math.PI / items.length)) % items.length; setHot(items[i].off ? null : i); }
+      function setHot(i) { if (hot === i) return; hot = i; c.querySelectorAll('.rad-i').forEach(function (b) { b.classList.toggle('hot', +b.dataset.i === i); }); if (i != null && navigator.vibrate) navigator.vibrate(8); }
+      function up() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); quietClick = Date.now() + 250; if (hot != null) { close(); onPick(items[hot]); } }
+      document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true);
+      o.addEventListener('click', function (e) { if (e.target === o) close(); });
+      return { close: close };
+    }
+    function hold(el, open) {
+      var t = 0, sx = 0, sy = 0;
+      el.addEventListener('pointerdown', function (e) { sx = e.clientX; sy = e.clientY; clearTimeout(t); t = setTimeout(function () { if (navigator.vibrate) navigator.vibrate(15); quietClick = Date.now() + 600; open(sx, sy); }, 300); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { el.addEventListener(ev, function () { clearTimeout(t); }); });
+      el.addEventListener('pointermove', function (e) { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 12) clearTimeout(t); });
+      el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    }
+    function holds() {
+      // a rank: its four suits around it
+      root.querySelectorAll('.rk[data-r]').forEach(function (b) { hold(b, function (x, y) {
+        var r = b.dataset.r, board = b.dataset.b === '1', used = h.cards.concat(h.board);
+        radial(x, y, r, S.map(function (z) { return { label: z[1], cls: 'big' + (z[0] === 'h' || z[0] === 'd' ? ' red' : ''), off: used.indexOf(r + z[0]) >= 0, c: r + z[0] }; }), function (it) { pick = null; addCard(it.c, board); draw(); });
+      }); });
+      // the action: every choice for the player to act
+      root.querySelectorAll('[data-hold="act"]').forEach(function (el) { hold(el, function (x, y) {
+        var a = actor(h); if (!a || h.done) return; var L = h.live[a], call = r2(h.bet - L.put), its = [{ label: 'Fold', v: ['fold'] }, call > 0 ? { label: 'Call<br>' + call, v: ['call'] } : { label: 'Check', v: ['check'] }];
+        sizes(h).forEach(function (z) { its.push({ label: (h.bet ? 'Raise<br>' : 'Bet<br>') + z[0], v: [h.bet ? 'raise' : 'bet', r2(z[1])] }); }); its.push({ label: 'All-in', v: [h.bet ? 'raise' : 'bet', 999] });
+        radial(x, y, a === h.pos ? 'You' : a, its, function (it) { act(h, it.v[0], it.v[1]); draw(); });
+      }); });
+    }
+    function addCard(c, board) {
+      if (board) { h.board.push(c); if (h.allinRun && h.board.length >= 5) { h.done = true; } else if (h.allinRun && h.board.length === { F: 3, T: 4, R: 5 }[h.street]) nextStreet(h); }
+      else if (h.cards.length < 2) h.cards.push(c);
     }
     draw();
   }
