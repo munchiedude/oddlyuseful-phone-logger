@@ -1,4 +1,4 @@
-// Poker Journal phone logger (3.20.2: bb or money amounts, any size by hand, rake): log a live hand by taps only.
+// Poker Journal phone logger (3.20.3: thumb layout, bb or money amounts, any size by hand, rake): log a live hand by taps only.
 // Cards: tap a rank, then a suit. Seats: the table's positions. Action: one tap per player, in order; the logger moves to the
 // next player and the next street by itself. Board: two taps a card, or texture tags if you only remember its shape.
 // Saved hands become a PokerStars-style hand history (_raw) in the bundle, so the journal can replay and grade them.
@@ -6,11 +6,12 @@
   'use strict';
   var R = '23456789TJQKA'.split('').reverse(), S = [['s', '♠'], ['h', '♥'], ['d', '♦'], ['c', '♣']];
   var P6 = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'], P9 = ['UTG', 'UTG+1', 'MP', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+  var LOGO = '<svg class="oum-logo" viewBox="0 0 32 32" aria-label="Oddly Useful Media"><rect width="32" height="32" rx="8" fill="#5b4cf0"/><circle cx="14" cy="18" r="7" fill="none" stroke="#fff" stroke-width="3"/><circle cx="24.5" cy="7.5" r="3.6" fill="#ffc94d"/></svg>';
   var TEX = ['Dry', 'Wet', 'Paired', 'Monotone', 'Two-tone', 'Rainbow', 'Connected', 'High', 'Low'];
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function r2(x) { return Math.round(x * 100) / 100; }
   function r4(x) { return Math.round(x * 1e4) / 1e4; }
-  function card(c) { if (!c) return '<span class="cd blank">?</span>'; var s = c[1], red = s === 'h' || s === 'd'; return '<span class="cd' + (red ? ' red' : '') + '">' + c[0] + (S.find(function (x) { return x[0] === s; }) || ['', ''])[1] + '</span>'; }
+  function card(c, big) { var b = big ? ' big' : ''; if (!c) return '<span class="cd blank' + b + '">?</span>'; var s = c[1], red = s === 'h' || s === 'd', su = (S.find(function (x) { return x[0] === s; }) || ['', ''])[1]; return big ? '<span class="cd big' + (red ? ' red' : '') + '"><b>' + c[0] + '</b><i>' + su + '</i></span>' : '<span class="cd' + (red ? ' red' : '') + '">' + c[0] + su + '</span>'; }
 
   // ---------- the betting engine (amounts in big blinds)
   function seatsFor(n) { return n === 9 ? P9.slice() : P6.slice(); }
@@ -96,7 +97,7 @@
   // ---------- the screen
   function open(root, s, onSave) {
     var m = s.loggerPrefs || {}; var h = newHand({ max: m.max || 6, pos: m.pos || 'BTN', stack: m.stack || 100 }); var pick = null;
-    var CS = s.cur === 'EUR' ? '€' : s.cur === 'USD' ? '$' : '£', uOpen = false;
+    var CS = s.cur === 'EUR' ? '€' : s.cur === 'USD' ? '$' : '£', uOpen = false, setup = !m.setupDone, texMode = false;
     function prefs(o) { s.loggerPrefs = Object.assign({}, s.loggerPrefs, o); m = s.loggerPrefs; }
     if (!(parseFloat(m.bbv) > 0)) prefs({ bbv: parseFloat(s.bb) || '' });
     var RAKES = [['r5', 5, 10], ['r10', 10, 5], ['time', 0, 0]];
@@ -114,30 +115,47 @@
     function draw() {
       applyRake();
       var a = actor(h), need = h.cards.length < 2, boardNeed = !h.done && h.street !== 'P' && h.board.length < { F: 3, T: 4, R: 5 }[h.street];
-      var html = '<div class="lg-top"><button class="ghost small" id="lg-x">Close</button><span class="mute small">' + esc(s.stakes || '') + ' · ' + fmt(h.stack) + ' · ' + h.max + '-max</span><button class="ghost small" id="lg-flag">' + (h.flag ? '★ Flagged' : '☆ Flag') + '</button></div>' + unitBar();
-      if (!h.acts.length) html += '<div class="lg-sec"><div class="lg-lab">Your seat</div><div class="lg-chips">' + h.seats.map(function (p) { return '<button class="chip' + (p === h.pos ? ' on' : '') + '" data-pos="' + p + '">' + p + '</button>'; }).join('') + '</div>' +
-        '<div class="lg-lab mt">Effective stack</div><div class="lg-chips">' + [15, 25, 40, 60, 100, 150, 200, 300].map(function (n) { return '<button class="chip' + (n === h.stack ? ' on' : '') + '" data-stack="' + n + '">' + n + 'bb' + (money() ? ' · ' + fmt(n) : '') + '</button>'; }).join('') + '</div>' +
-        (s.game === 'MTT' ? '' : '<div class="lg-lab mt">Rake</div><div class="lg-chips">' + RAKES.map(function (o) { return '<button class="chip' + (m.rake === o[0] ? ' on' : '') + '" data-rake="' + o[0] + '">' + rakeLabel(o) + '</button>'; }).join('') + '</div>') + '</div>';
-      html += '<div class="lg-sec"><div class="lg-lab">Your cards ' + card(h.cards[0]) + card(h.cards[1]) + (h.cards.length ? ' <button class="ghost small" id="lg-cc">Clear</button>' : '') + '</div>' + (need || (pick && !pick.b) ? picker() : '') + '</div>';
-      if (!need) {
-        if (boardNeed) html += '<div class="lg-sec"><div class="lg-lab">' + { F: 'Flop', T: 'Turn', R: 'River' }[h.street] + ' ' + h.board.map(card).join('') + '</div>' + picker(true) + '<div class="lg-lab mt">or only its shape</div><div class="lg-chips">' + TEX.map(function (t) { return '<button class="chip' + (h.tex.indexOf(t) >= 0 ? ' on' : '') + '" data-tex="' + t + '">' + t + '</button>'; }).join('') + '</div><button class="ghost small" id="lg-skipb">Skip the cards</button></div>';
-        else if (!h.done) {
+      var head = '<div class="lg-top"><button class="ghost small" id="lg-x">Close</button><span class="lg-brand">' + LOGO + '<span class="mute small">' + esc(s.stakes || '') + ' · ' + fmt(h.stack) + ' · ' + h.max + '-max</span></span><button class="ghost small" id="lg-flag">' + (h.flag ? '★ Flagged' : '☆ Flag') + '</button></div>' + unitBar();
+      // Thumb layout (3.20.3): what you read sits at the top; everything you tap sits at the bottom of the screen.
+      var foot = '';
+      var seatHtml = '<div class="lg-lab">Your seat</div><div class="lg-chips lg-seats">' + h.seats.map(function (p) { return '<button class="chip' + (p === h.pos ? ' on' : '') + '" data-pos="' + p + '">' + p + '</button>'; }).join('') + '</div>';
+      var cardsLab = '<div class="lg-lab">Your cards' + (h.board.length ? ' and the board' : '') + (h.cards.length ? ' <button class="ghost small" id="lg-cc">Clear</button>' : '') + '</div>';
+      // One section a screen (3.20.3): seat and table -> your cards -> the action -> the board -> the result. Next and Back, no scrolling.
+      var stackHtml = '<div class="lg-lab">Effective stack</div><div class="lg-chips">' + [15, 25, 40, 60, 100, 150, 200, 300].map(function (n) { return '<button class="chip' + (n === h.stack ? ' on' : '') + '" data-stack="' + n + '">' + n + 'bb' + (money() ? ' · ' + fmt(n) : '') + '</button>'; }).join('') + '</div>' +
+        (s.game === 'MTT' ? '' : '<div class="lg-lab mt">Rake</div><div class="lg-chips">' + RAKES.map(function (o) { return '<button class="chip' + (m.rake === o[0] ? ' on' : '') + '" data-rake="' + o[0] + '">' + rakeLabel(o) + '</button>'; }).join('') + '</div>');
+      var logHtml = '<div class="lg-log small mute">' + (h.acts.length ? h.acts.map(function (x) { return (x.p === h.pos ? 'You' : x.p) + ' ' + x.a + (x.to ? ' ' + fmt(x.to) : ''); }).join(' · ') + ' <button class="ghost small" id="lg-undo">Undo</button>' : 'No actions yet') + '</div>';
+      var myCards = '<div class="lg-hand">' + card(h.cards[0], 1) + card(h.cards[1], 1) + (h.board.length ? '<span class="lg-gap"></span>' + h.board.map(function (c) { return card(c, 1); }).join('') : '') + '</div>';
+      if (!h.acts.length && setup && (need || (pick && !pick.b))) {
+        head += '<div class="lg-step">1 of 2 · Seat and table</div><div class="lg-sec">' + stackHtml + '</div>';
+        foot += '<div class="lg-sec">' + seatHtml + '</div><button id="lg-next" class="lg-next">Next: your cards ›</button>';
+      } else if (need || (pick && !pick.b)) {
+        head += (!h.acts.length ? '<div class="lg-step">2 of 2 · Your cards · ' + h.pos + ' · ' + fmt(h.stack) + '</div>' : '') + '<div class="lg-sec">' + cardsLab + myCards + '</div>';
+        foot += '<div class="lg-sec">' + picker() + '</div>' + (!h.acts.length ? '<button class="ghost lg-next" id="lg-back">‹ Back: seat and table</button>' : '');
+      } else {
+        head += '<div class="lg-sec lg-info">' + cardsLab + myCards + '</div>';
+        if (boardNeed) {
+          head += logHtml;
+          if (texMode) foot += '<div class="lg-sec"><div class="lg-lab">The ' + { F: 'flop', T: 'turn', R: 'river' }[h.street] + ' by its shape</div><div class="lg-chips">' + TEX.map(function (t) { return '<button class="chip' + (h.tex.indexOf(t) >= 0 ? ' on' : '') + '" data-tex="' + t + '">' + t + '</button>'; }).join('') + '</div></div><button class="lg-next" id="lg-skipb">Next: the action ›</button><button class="ghost lg-next" id="lg-texoff">‹ Back: pick the cards</button>';
+          else foot += '<div class="lg-sec"><div class="lg-lab">' + { F: 'Flop', T: 'Turn', R: 'River' }[h.street] + ' ' + h.board.map(card).join('') + '</div>' + picker(true) + '</div><button class="ghost lg-next" id="lg-texon">Don\'t know the cards? Its shape instead ›</button>';
+        } else if (!h.done) {
           var L = h.live[a], call = r2(h.bet - L.put);
-          html += '<div class="lg-sec"><div class="lg-lab">' + { P: 'Preflop', F: 'Flop', T: 'Turn', R: 'River' }[h.street] + ' · pot ' + fmt(pot(h)) + (h.board.length ? ' · ' + h.board.map(card).join('') : '') + '</div><div class="lg-actor" data-hold="act">' + (a === h.pos ? '<b>You</b> (' + a + ')' : a) + ' to act</div>' +
-            '<div class="lg-acts" data-hold="act"><button class="act fold" data-a="fold">Fold</button>' + (call > 0 ? '<button class="act" data-a="call">Call ' + fmt(call) + '</button>' : '<button class="act" data-a="check">Check</button>') + '</div>' +
-            '<div class="lg-chips">' + sizes(h).map(function (z) { return '<button class="chip" data-to="' + r2(z[1]) + '">' + (h.bet ? 'Raise ' : 'Bet ') + (z[0] ? z[0] + ' · ' : '') + (h.bet ? 'to ' : '') + fmt(z[1]) + '</button>'; }).join('') + '<button class="chip" data-to="999">All-in</button></div>' +
+          head += logHtml + '<div class="lg-hold">Press and hold Fold, Call or the player to act for every choice in a circle.</div>';
+          foot += '<div class="lg-sec lg-dock"><div class="lg-lab">' + { P: 'Preflop', F: 'Flop', T: 'Turn', R: 'River' }[h.street] + ' · pot ' + fmt(pot(h)) + '</div>' +
+            '<div class="lg-actor" data-hold="act">' + (a === h.pos ? '<b>You</b> (' + a + ')' : a) + ' to act</div>' +
+            (h.toAct.length > 1 ? '<div class="lg-lab">Folds round to</div><div class="lg-chips">' + h.toAct.slice(1).map(function (p) { return '<button class="chip" data-foldto="' + p + '">' + (p === h.pos ? 'Me (' + p + ')' : p) + '</button>'; }).join('') + '</div>' : '') +
             '<div class="lg-amt"><input id="lg-amt" inputmode="decimal" placeholder="' + (h.bet ? 'Raise to' : 'Bet') + ' (' + (money() ? CS : 'bb') + ')"><button class="chip" id="lg-amtgo">' + (h.bet ? 'Raise' : 'Bet') + '</button></div>' +
-            (h.toAct.length > 1 ? '<div class="lg-lab mt">Folds round to</div><div class="lg-chips">' + h.toAct.slice(1).map(function (p) { return '<button class="chip" data-foldto="' + p + '">' + (p === h.pos ? 'Me (' + p + ')' : p) + '</button>'; }).join('') + '</div>' : '') +
-            '<div class="lg-hold">Press and hold Fold, Call or the player for every action in a circle.</div></div>';
+            '<div class="lg-lab mt">' + (h.bet ? 'Raise to' : 'Bet') + '</div><div class="lg-sizes">' + sizes(h).map(function (z) { return '<button class="chip" data-to="' + r2(z[1]) + '">' + (z[0] ? z[0].replace(' pot', '') + ' · ' : '') + fmt(z[1]) + '</button>'; }).join('') + '<button class="chip" data-to="999">All-in</button></div>' +
+            '<div class="lg-acts" data-hold="act"><button class="act fold" data-a="fold">Fold</button>' + (call > 0 ? '<button class="act" data-a="call">Call ' + fmt(call) + '</button>' : '<button class="act" data-a="check">Check</button>') + '</div></div>';
         } else {
           var res = heroResult(h);
-          html += '<div class="lg-sec"><div class="lg-lab">Result</div><div class="res ' + (res >= 0 ? 'pos' : 'neg') + '">' + (res >= 0 ? '+' : '-') + fmt(Math.abs(res)) + (money() ? ' <span class="small mute">(' + r2(res) + 'bb)</span>' : '') + (rakeOf(h) && res > 0 ? ' <span class="small mute">after ' + fmt(rakeOf(h)) + ' rake</span>' : '') + '</div>' +
+          head += logHtml;
+          foot += '<div class="lg-sec"><div class="lg-lab">Result</div><div class="res ' + (res >= 0 ? 'pos' : 'neg') + '">' + (res >= 0 ? '+' : '-') + fmt(Math.abs(res)) + (money() ? ' <span class="small mute">(' + r2(res) + 'bb)</span>' : '') + (rakeOf(h) && res > 0 ? ' <span class="small mute">after ' + fmt(rakeOf(h)) + ' rake</span>' : '') + '</div>' +
             (!h.winner ? '<div class="lg-chips"><button class="chip' + (h.result != null && h.result >= 0 ? ' on' : '') + '" id="lg-won">I won</button><button class="chip' + (h.result != null && h.result < 0 ? ' on' : '') + '" id="lg-lost">I lost</button><button class="chip" id="lg-split">Split</button></div>' : '') +
-            '<div class="lg-lab mt">Note (optional: tap the microphone on your keyboard to talk)</div><textarea id="lg-note">' + esc(h.note) + '</textarea><button id="lg-save">Save this hand</button><button class="ghost" id="lg-same">Save and start the same spot</button></div>';
+            '<div class="lg-lab mt">Note (optional: tap the microphone on your keyboard to talk)</div><textarea id="lg-note">' + esc(h.note) + '</textarea><button class="ghost" id="lg-same">Save and start the same spot</button><button id="lg-save">Save this hand</button></div>';
         }
-        html += '<div class="lg-log small mute">' + h.acts.map(function (x) { return (x.p === h.pos ? 'You' : x.p) + ' ' + x.a + (x.to ? ' ' + fmt(x.to) : ''); }).join(' · ') + (h.acts.length ? ' <button class="ghost small" id="lg-undo">Undo</button>' : '') + '</div>';
       }
-      root.innerHTML = html; wire();
+      root.innerHTML = '<div class="lg-wrap"><div class="lg-head">' + head + '</div><div class="lg-foot">' + foot + '</div></div>'; wire();
+      root.scrollTop = 0;
     }
     function picker(board) {
       var used = h.cards.concat(h.board);
@@ -155,9 +173,13 @@
       if ((f = q('#lg-x'))) f.onclick = function () { root.innerHTML = ''; root.dispatchEvent(new Event('closed')); };
       if ((f = q('#lg-flag'))) f.onclick = function () { h.flag = !h.flag; draw(); };
       if ((f = q('#lg-cc'))) f.onclick = function () { h.cards = []; pick = null; draw(); };
-      if ((f = q('#lg-skipb'))) f.onclick = function () { while (h.board.length < { F: 3, T: 4, R: 5 }[h.street]) h.board.push(''); h.board = h.board.filter(Boolean); h.skipBoard = true; if (h.allinRun) { h.done = true; } draw(); };
+      if ((f = q('#lg-skipb'))) f.onclick = function () { while (h.board.length < { F: 3, T: 4, R: 5 }[h.street]) h.board.push(''); h.board = h.board.filter(Boolean); h.skipBoard = true; texMode = false; if (h.allinRun) { h.done = true; } draw(); };
       root.querySelectorAll('[data-foldto]').forEach(function (b) { b.onclick = function () { var t = b.dataset.foldto; while (actor(h) && actor(h) !== t && !h.done) act(h, 'fold'); draw(); }; });
       root.querySelectorAll('[data-stack]').forEach(function (b) { b.onclick = function () { var c = h.cards, pos = h.pos, flag = h.flag; h = newHand({ max: h.max, pos: pos, stack: +b.dataset.stack }); h.cards = c; h.flag = flag; prefs({ stack: h.stack }); draw(); }; });
+      if ((f = q('#lg-next'))) f.onclick = function () { setup = false; prefs({ setupDone: true }); draw(); };
+      if ((f = q('#lg-back'))) f.onclick = function () { setup = true; pick = null; draw(); };
+      if ((f = q('#lg-texon'))) f.onclick = function () { texMode = true; draw(); };
+      if ((f = q('#lg-texoff'))) f.onclick = function () { texMode = false; draw(); };
       root.querySelectorAll('[data-rake]').forEach(function (b) { b.onclick = function () { prefs({ rake: m.rake === b.dataset.rake ? '' : b.dataset.rake }); draw(); }; });
       root.querySelectorAll('[data-unit]').forEach(function (b) { b.onclick = function () { var u = b.dataset.unit; prefs({ unit: u }); uOpen = u === 'money' && (!(parseFloat(m.bbv) > 0) || !uOpen); draw(); }; });
       root.querySelectorAll('[data-bbv]').forEach(function (b) { b.onclick = function () { prefs({ bbv: +b.dataset.bbv, unit: 'money' }); uOpen = false; draw(); }; });

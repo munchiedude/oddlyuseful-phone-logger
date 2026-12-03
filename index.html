@@ -3,27 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#14121f">
+<meta name="theme-color" content="#1e2150">
 <title>Poker Journal: at the table</title>
 <link rel="manifest" href="manifest.json">
 <style>
-  :root { --bg:#14121f; --panel:#1f1c2e; --chip:#2a2640; --line:#38334f; --text:#f2f0fa; --mute:#b4aecb; --acc:#a98bff; --pos:#3ecf8e; --neg:#ff6b7a; }
+  :root { /* Oddly Useful Media: ink navy, indigo and gold, kept soft for a dim card room */
+    --bg:#1e2150; --bg2:#262a63; --panel:#2a2e66; --chip:#363c7c; --line:#4b5296; --text:#f4f3ff; --mute:#c6c8ec;
+    --acc:#5b4cf0; --acc-t:#ffffff; --gold:#ffc94d; --ink:#14162b; --pos:#4fdc9b; --neg:#ff8593; }
+  html { background:var(--bg); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:14px 14px calc(90px + env(safe-area-inset-bottom)); -webkit-user-select:none; user-select:none; }
+  body { margin:0; background:linear-gradient(180deg, var(--bg2) 0%, var(--bg) 60%) fixed var(--bg); color:var(--text); font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:14px 14px calc(90px + env(safe-area-inset-bottom)); -webkit-user-select:none; user-select:none; }
   h1 { font-size:20px; margin:4px 0 2px; } h2 { font-size:17px; margin:0 0 10px; }
   .mute { color:var(--mute); } .small { font-size:14px; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin:12px 0; }
   .lab { font-size:14px; color:var(--mute); margin:12px 0 6px; } .lab:first-of-type { margin-top:4px; }
   textarea, input { width:100%; font:inherit; color:var(--text); background:var(--chip); border:1px solid var(--line); border-radius:10px; padding:11px 12px; -webkit-user-select:text; user-select:text; }
   textarea { min-height:70px; }
-  button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:13px 16px; background:var(--acc); color:#120f1d; width:100%; margin-top:10px; touch-action:manipulation; }
+  button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:13px 16px; background:var(--acc); color:var(--acc-t); width:100%; margin-top:10px; touch-action:manipulation; }
   button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); }
   button.small { width:auto; padding:8px 12px; font-size:14px; margin:0; }
   button:disabled { opacity:.4; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
   .chip { width:auto; margin:0; padding:10px 12px; background:var(--chip); color:var(--text); border:1px solid var(--line); font-weight:600; }
   .chip.mini { padding:4px 9px; font-size:13px; margin-left:6px; }
-  .chip.on { background:var(--acc); color:#120f1d; border-color:var(--acc); }
+  .chip.on { background:var(--gold); color:var(--ink); border-color:var(--gold); }
   .scale { display:grid; grid-template-columns:repeat(11,1fr); gap:3px; } .scale .chip { padding:9px 0; font-size:14px; text-align:center; }
   .stp { display:flex; align-items:center; gap:5px; } .stp .chip { padding:10px 9px; font-size:14px; min-width:44px; text-align:center; }
   .stp b { flex:1; text-align:center; font-size:22px; font-variant-numeric:tabular-nums; }
@@ -34,15 +37,27 @@
   details > summary { cursor:pointer; list-style:none; } details > summary::-webkit-details-marker { display:none; }
   ol { padding-left:20px; } li { margin:4px 0; }
   /* the hand logger */
-  #lg:not(:empty) { position:fixed; inset:0; z-index:5; background:var(--bg); overflow:auto; padding:10px 10px calc(30px + env(safe-area-inset-bottom)); }
+  #lg:not(:empty) { position:fixed; inset:0; z-index:5; background:linear-gradient(180deg, var(--bg2) 0%, var(--bg) 55%); overflow:auto; padding:10px 10px calc(14px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; } #lg > .lg-wrap { flex:1 0 auto; }
+  .lg-wrap { display:flex; flex-direction:column; justify-content:space-between; min-height:100%; gap:6px; } .lg-foot { margin-top:auto; }
+  .lg-dock .lg-actor { margin:0 0 6px; } .lg-dock .lg-log { margin:8px 0; }
+  .lg-sizes { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } .lg-sizes .chip { padding:12px 2px; text-align:center; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lg-acts { margin:10px 0 0 !important; } .lg-acts .act { min-height:58px; font-size:19px; }
+  .lg-seats .chip { min-width:52px; text-align:center; }
+  .cd.big { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; width:46px; height:66px; padding:0; margin-right:6px; border-radius:9px; line-height:1; box-shadow:0 2px 6px rgba(0,0,0,.35); } .cd.big b { font-size:24px; } .cd.big i { font-style:normal; font-size:22px; margin-top:4px; } .cd.big.blank { color:var(--mute); font-size:22px; }
+  .lg-hand { display:flex; align-items:center; flex-wrap:wrap; gap:0; margin-top:2px; } .lg-gap { width:10px; }
+  .lg-step { font-size:13px; color:var(--mute); text-transform:uppercase; letter-spacing:.06em; margin:8px 2px 0; }
+  .lg-next { width:100%; margin-top:8px; min-height:52px; font-size:17px; }
+  .oum-logo { width:26px; height:26px; flex:none; border-radius:7px; box-shadow:0 1px 4px rgba(0,0,0,.3); } .brandh { display:flex; align-items:center; gap:10px; }
+  .lg-brand { display:flex; align-items:center; gap:8px; min-width:0; } .lg-brand .oum-logo { width:22px; height:22px; }
+  input::placeholder, textarea::placeholder { color:var(--mute); opacity:.75; }
   .lg-top { display:flex; justify-content:space-between; align-items:center; gap:6px; }
   .lg-sec { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px; margin:8px 0; }
   .lg-lab { font-size:14px; color:var(--mute); margin-bottom:7px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; } .lg-lab.mt { margin-top:9px; }
   .lg-chips { display:flex; flex-wrap:wrap; gap:6px; }
   .lg-ranks { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; } .lg-suits { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:6px; }
-  .rk, .st { margin:0; padding:12px 0; background:var(--chip); color:var(--text); border:1px solid var(--line); font-size:19px; touch-action:none; } .rk.on { background:var(--acc); color:#120f1d; }
+  .rk, .st { margin:0; padding:12px 0; background:var(--chip); color:var(--text); border:1px solid var(--line); font-size:19px; touch-action:none; } .rk.on { background:var(--gold); color:#120f1d; }
   .st { font-size:24px; } .s-h, .s-d { color:#ff8a96; }
-  .cd { display:inline-block; min-width:34px; text-align:center; padding:4px 6px; border-radius:7px; background:#f2f0fa; color:#14121f; font-weight:700; } .cd.red { color:#c8102e; } .cd.blank { background:var(--chip); color:var(--mute); }
+  .cd { display:inline-block; min-width:34px; text-align:center; padding:4px 6px; border-radius:7px; background:#f2f0fa; color:#14162b; font-weight:700; } .cd.red { color:#c8102e; } .cd.blank { background:var(--chip); color:var(--mute); }
   .lg-actor { font-size:20px; margin:2px 0 8px; } .lg-acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; } .act { margin:0; touch-action:none; } .act.fold { background:var(--chip); color:var(--text); border:1px solid var(--line); }
   .lg-hold { font-size:13px; color:var(--mute); text-align:center; margin-top:6px; }
   .lg-log { margin:8px 2px; line-height:1.6; }
@@ -56,11 +71,11 @@
   .rad-c { position:absolute; width:0; height:0; }
   .rad-hub { position:absolute; left:-30px; top:-30px; width:60px; height:60px; border-radius:50%; background:var(--panel); border:2px solid var(--acc); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:20px; }
   .rad-i { position:absolute; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:50%; background:var(--chip); border:1px solid var(--line); color:var(--text); display:flex; align-items:center; justify-content:center; text-align:center; font-weight:700; font-size:14px; line-height:1.1; padding:0; transition:transform .08s; }
-  .rad-i.big { font-size:30px; } .rad-i.red { color:#ff8a96; } .rad-i.hot { background:var(--acc); color:#120f1d; transform:scale(1.15); }
+  .rad-i.big { font-size:30px; } .rad-i.red { color:#ff8a96; } .rad-i.hot { background:var(--gold); color:var(--ink); transform:scale(1.15); }
 </style>
 </head>
 <body>
-<h1>Poker Journal at the table</h1>
+<h1 class="brandh"><svg class="oum-logo" viewBox="0 0 32 32" aria-label="Oddly Useful Media"><rect width="32" height="32" rx="8" fill="#5b4cf0"/><circle cx="14" cy="18" r="7" fill="none" stroke="#fff" stroke-width="3"/><circle cx="24.5" cy="7.5" r="3.6" fill="#ffc94d"/></svg>Poker Journal at the table</h1>
 <div class="mute small">Works with no signal. Nothing leaves your phone until you send it to your journal.</div>
 <div id="app"></div>
 <div class="toast" id="toast"></div>

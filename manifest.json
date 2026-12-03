@@ -3,7 +3,7 @@
   "short_name": "Poker table",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#14121f",
-  "theme_color": "#14121f",
+  "background_color": "#1e2150",
+  "theme_color": "#1e2150",
   "icons": [{ "src": "icon.png", "sizes": "256x256", "type": "image/png" }]
 }
