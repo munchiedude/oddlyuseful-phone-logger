@@ -1,4 +1,4 @@
-// Poker Journal phone logger (3.19): log a live hand by taps only.
+// Poker Journal phone logger (3.20.2: bb or money amounts, any size by hand, rake): log a live hand by taps only.
 // Cards: tap a rank, then a suit. Seats: the table's positions. Action: one tap per player, in order; the logger moves to the
 // next player and the next street by itself. Board: two taps a card, or texture tags if you only remember its shape.
 // Saved hands become a PokerStars-style hand history (_raw) in the bundle, so the journal can replay and grade them.
@@ -9,6 +9,7 @@
   var TEX = ['Dry', 'Wet', 'Paired', 'Monotone', 'Two-tone', 'Rainbow', 'Connected', 'High', 'Low'];
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function r2(x) { return Math.round(x * 100) / 100; }
+  function r4(x) { return Math.round(x * 1e4) / 1e4; }
   function card(c) { if (!c) return '<span class="cd blank">?</span>'; var s = c[1], red = s === 'h' || s === 'd'; return '<span class="cd' + (red ? ' red' : '') + '">' + c[0] + (S.find(function (x) { return x[0] === s; }) || ['', ''])[1] + '</span>'; }
 
   // ---------- the betting engine (amounts in big blinds)
@@ -50,14 +51,14 @@
   }
   function sizes(h) {
     var p = pot(h), L = h.live[actor(h)] || { put: 0 };
-    if (h.street === 'P') { if (h.bet <= 1) return [['2.5bb', 2.5], ['3bb', 3], ['4bb', 4]]; return [['3x', h.bet * 3], ['4x', h.bet * 4], ['5x', h.bet * 5]]; }
+    if (h.street === 'P') { if (h.bet <= 1) return [['', 2.5], ['', 3], ['', 4]]; return [['3x', h.bet * 3], ['4x', h.bet * 4], ['5x', h.bet * 5]]; }
     if (h.bet === 0) return [['⅓ pot', p / 3], ['½ pot', p / 2], ['¾ pot', p * 0.75], ['Pot', p]];
     var call = h.bet - L.put; return [['3x', h.bet * 3], ['½ pot', h.bet + (p + call) / 2], ['Pot', h.bet + p + call]];
   }
 
   // ---------- the hand history the journal reads
   function toHH(h, s, i) {
-    var bbV = parseFloat(s.bb) || 1, cur = s.cur === 'GBP' ? '£' : s.cur === 'EUR' ? '€' : '$', m = function (x) { return cur + r2(x * bbV).toFixed(2); };
+    var bbV = parseFloat(h.bbv) || parseFloat(s.bb) || 1, cur = s.cur === 'GBP' ? '£' : s.cur === 'EUR' ? '€' : '$', m = function (x) { return cur + r2(x * bbV).toFixed(2); };
     var d = new Date(h.at), pad = function (n) { return String(n).padStart(2, '0'); };
     var name = function (p) { return p === h.pos ? 'Hero' : p.replace('+', ''); };
     var seatNo = {}; h.seats.forEach(function (p, k) { seatNo[p] = k + 1; });
@@ -83,38 +84,58 @@
     var winner = h.winner || (heroWon ? h.pos : (inHand(h).find(function (p) { return p !== h.pos; }) || 'BB'));
     var others = h.seats.filter(function (p) { return p !== winner; }).map(function (p) { return h.live[p].tot; }), unc = r2(h.live[winner].tot - Math.max.apply(null, others));
     if (h.winner && unc > 0) { L.push('Uncalled bet (' + m(unc) + ') returned to ' + name(winner)); total = r2(total - unc); }
-    L.push(name(winner) + ' collected ' + m(total) + ' from pot');
-    L.push('*** SUMMARY ***'); L.push('Total pot ' + m(total) + ' | Rake ' + m(0)); if (B.length) L.push('Board [' + B.join(' ') + ']');
+    var rk = Math.min(rakeOf(h), total); L.push(name(winner) + ' collected ' + m(total - rk) + ' from pot');
+    L.push('*** SUMMARY ***'); L.push('Total pot ' + m(total) + ' | Rake ' + m(rk)); if (B.length) L.push('Board [' + B.join(' ') + ']');
     return L.join('\n');
   }
-  function heroResult(h) { var t = h.live[h.pos].tot; if (h.result != null) return r2(h.result); var won = h.winner ? h.winner === h.pos : false; return r2(won ? pot(h) - t : -t); }
+  // rake (cash games): a share of the pot up to a cap, taken only once a flop is dealt ("no flop, no drop")
+  function rakeOf(h) { if (!h.rk || !h.rk.pct || (h.street === 'P' && h.board.length < 3)) return 0; var P = pot(h); if (h.winner) { var mx = Math.max.apply(null, h.seats.filter(function (p) { return p !== h.winner; }).map(function (p) { return h.live[p].tot; })); P = P - Math.max(0, h.live[h.winner].tot - mx); } return Math.min(Math.round(P * h.rk.bbv * h.rk.pct) / 100, h.rk.cap) / h.rk.bbv; }
+  function heroResult(h) { var t = h.live[h.pos].tot; if (h.result != null) return r4(h.result); var won = h.winner ? h.winner === h.pos : false; return r4(won ? pot(h) - rakeOf(h) - t : -t); }
   function potType(h) { var n = h.acts.filter(function (a) { return a.st === 'P' && (a.a === 'raise' || a.a === 'allin'); }).length; return n === 0 ? 'Limped pot' : n === 1 ? 'Single-raised pot' : n === 2 ? '3-bet pot' : '4-bet+ pot'; }
 
   // ---------- the screen
   function open(root, s, onSave) {
     var m = s.loggerPrefs || {}; var h = newHand({ max: m.max || 6, pos: m.pos || 'BTN', stack: m.stack || 100 }); var pick = null;
+    var CS = s.cur === 'EUR' ? '€' : s.cur === 'USD' ? '$' : '£', uOpen = false;
+    function prefs(o) { s.loggerPrefs = Object.assign({}, s.loggerPrefs, o); m = s.loggerPrefs; }
+    if (!(parseFloat(m.bbv) > 0)) prefs({ bbv: parseFloat(s.bb) || '' });
+    var RAKES = [['r5', 5, 10], ['r10', 10, 5], ['time', 0, 0]];
+    function rakeLabel(o) { return o[1] ? o[1] + '% · ' + CS + o[2] + ' cap' : 'Time charge (no pot rake)'; }
+    function applyRake() { var o = RAKES.filter(function (x) { return x[0] === m.rake; })[0], bbv = parseFloat(m.bbv) || parseFloat(s.bb) || 0; h.rk = o && o[1] && bbv && s.game !== 'MTT' ? { pct: o[1], cap: o[2], bbv: bbv } : null; }
+    function money() { return m.unit === 'money' && parseFloat(m.bbv) > 0; }
+    // an amount held in big blinds, shown in the unit picked (bb, or money at the big blind's value)
+    function fmt(x) { if (!money()) return r2(x) + 'bb'; var v = r2(x * parseFloat(m.bbv)); return CS + (v % 1 ? v.toFixed(2) : String(v)); }
+    function unitBar() {
+      var bbv = parseFloat(m.bbv) || '', pre = [0.5, 1, 2, 3, 4, 5, 10];
+      return '<div class="lg-unit"><span class="lg-seg"><button class="chip' + (money() ? '' : ' on') + '" data-unit="bb">bb</button><button class="chip' + (money() ? ' on' : '') + '" data-unit="money">' + CS + '</button></span>' +
+        '<label class="lg-bbv">1bb = ' + CS + '<input id="lg-bbv" inputmode="decimal" placeholder="?" value="' + esc(bbv) + '"></label></div>' +
+        (uOpen ? '<div class="lg-chips lg-bbvs">' + pre.map(function (v) { return '<button class="chip' + (+bbv === v ? ' on' : '') + '" data-bbv="' + v + '">' + (v < 1 && CS === '£' ? v * 100 + 'p' : CS + v) + '</button>'; }).join('') + '</div>' : '');
+    }
     function draw() {
+      applyRake();
       var a = actor(h), need = h.cards.length < 2, boardNeed = !h.done && h.street !== 'P' && h.board.length < { F: 3, T: 4, R: 5 }[h.street];
-      var html = '<div class="lg-top"><button class="ghost small" id="lg-x">Close</button><span class="mute small">' + esc(s.stakes || '') + ' · ' + h.stack + 'bb · ' + h.max + '-max</span><button class="ghost small" id="lg-flag">' + (h.flag ? '★ Flagged' : '☆ Flag') + '</button></div>';
+      var html = '<div class="lg-top"><button class="ghost small" id="lg-x">Close</button><span class="mute small">' + esc(s.stakes || '') + ' · ' + fmt(h.stack) + ' · ' + h.max + '-max</span><button class="ghost small" id="lg-flag">' + (h.flag ? '★ Flagged' : '☆ Flag') + '</button></div>' + unitBar();
       if (!h.acts.length) html += '<div class="lg-sec"><div class="lg-lab">Your seat</div><div class="lg-chips">' + h.seats.map(function (p) { return '<button class="chip' + (p === h.pos ? ' on' : '') + '" data-pos="' + p + '">' + p + '</button>'; }).join('') + '</div>' +
-        '<div class="lg-lab mt">Effective stack</div><div class="lg-chips">' + [15, 25, 40, 60, 100, 150, 200, 300].map(function (n) { return '<button class="chip' + (n === h.stack ? ' on' : '') + '" data-stack="' + n + '">' + n + 'bb</button>'; }).join('') + '</div></div>';
+        '<div class="lg-lab mt">Effective stack</div><div class="lg-chips">' + [15, 25, 40, 60, 100, 150, 200, 300].map(function (n) { return '<button class="chip' + (n === h.stack ? ' on' : '') + '" data-stack="' + n + '">' + n + 'bb' + (money() ? ' · ' + fmt(n) : '') + '</button>'; }).join('') + '</div>' +
+        (s.game === 'MTT' ? '' : '<div class="lg-lab mt">Rake</div><div class="lg-chips">' + RAKES.map(function (o) { return '<button class="chip' + (m.rake === o[0] ? ' on' : '') + '" data-rake="' + o[0] + '">' + rakeLabel(o) + '</button>'; }).join('') + '</div>') + '</div>';
       html += '<div class="lg-sec"><div class="lg-lab">Your cards ' + card(h.cards[0]) + card(h.cards[1]) + (h.cards.length ? ' <button class="ghost small" id="lg-cc">Clear</button>' : '') + '</div>' + (need || (pick && !pick.b) ? picker() : '') + '</div>';
       if (!need) {
         if (boardNeed) html += '<div class="lg-sec"><div class="lg-lab">' + { F: 'Flop', T: 'Turn', R: 'River' }[h.street] + ' ' + h.board.map(card).join('') + '</div>' + picker(true) + '<div class="lg-lab mt">or only its shape</div><div class="lg-chips">' + TEX.map(function (t) { return '<button class="chip' + (h.tex.indexOf(t) >= 0 ? ' on' : '') + '" data-tex="' + t + '">' + t + '</button>'; }).join('') + '</div><button class="ghost small" id="lg-skipb">Skip the cards</button></div>';
         else if (!h.done) {
           var L = h.live[a], call = r2(h.bet - L.put);
-          html += '<div class="lg-sec"><div class="lg-lab">' + { P: 'Preflop', F: 'Flop', T: 'Turn', R: 'River' }[h.street] + ' · pot ' + pot(h) + 'bb' + (h.board.length ? ' · ' + h.board.map(card).join('') : '') + '</div><div class="lg-actor" data-hold="act">' + (a === h.pos ? '<b>You</b> (' + a + ')' : a) + ' to act</div>' +
-            '<div class="lg-acts" data-hold="act"><button class="act fold" data-a="fold">Fold</button>' + (call > 0 ? '<button class="act" data-a="call">Call ' + call + '</button>' : '<button class="act" data-a="check">Check</button>') + '</div>' +
-            '<div class="lg-chips">' + sizes(h).map(function (z) { return '<button class="chip" data-to="' + r2(z[1]) + '">' + (h.bet ? 'Raise ' : 'Bet ') + z[0] + '</button>'; }).join('') + '<button class="chip" data-to="999">All-in</button></div>' +
+          html += '<div class="lg-sec"><div class="lg-lab">' + { P: 'Preflop', F: 'Flop', T: 'Turn', R: 'River' }[h.street] + ' · pot ' + fmt(pot(h)) + (h.board.length ? ' · ' + h.board.map(card).join('') : '') + '</div><div class="lg-actor" data-hold="act">' + (a === h.pos ? '<b>You</b> (' + a + ')' : a) + ' to act</div>' +
+            '<div class="lg-acts" data-hold="act"><button class="act fold" data-a="fold">Fold</button>' + (call > 0 ? '<button class="act" data-a="call">Call ' + fmt(call) + '</button>' : '<button class="act" data-a="check">Check</button>') + '</div>' +
+            '<div class="lg-chips">' + sizes(h).map(function (z) { return '<button class="chip" data-to="' + r2(z[1]) + '">' + (h.bet ? 'Raise ' : 'Bet ') + (z[0] ? z[0] + ' · ' : '') + (h.bet ? 'to ' : '') + fmt(z[1]) + '</button>'; }).join('') + '<button class="chip" data-to="999">All-in</button></div>' +
+            '<div class="lg-amt"><input id="lg-amt" inputmode="decimal" placeholder="' + (h.bet ? 'Raise to' : 'Bet') + ' (' + (money() ? CS : 'bb') + ')"><button class="chip" id="lg-amtgo">' + (h.bet ? 'Raise' : 'Bet') + '</button></div>' +
             (h.toAct.length > 1 ? '<div class="lg-lab mt">Folds round to</div><div class="lg-chips">' + h.toAct.slice(1).map(function (p) { return '<button class="chip" data-foldto="' + p + '">' + (p === h.pos ? 'Me (' + p + ')' : p) + '</button>'; }).join('') + '</div>' : '') +
             '<div class="lg-hold">Press and hold Fold, Call or the player for every action in a circle.</div></div>';
         } else {
           var res = heroResult(h);
-          html += '<div class="lg-sec"><div class="lg-lab">Result</div><div class="res ' + (res >= 0 ? 'pos' : 'neg') + '">' + (res >= 0 ? '+' : '') + res + ' bb</div>' +
+          html += '<div class="lg-sec"><div class="lg-lab">Result</div><div class="res ' + (res >= 0 ? 'pos' : 'neg') + '">' + (res >= 0 ? '+' : '-') + fmt(Math.abs(res)) + (money() ? ' <span class="small mute">(' + r2(res) + 'bb)</span>' : '') + (rakeOf(h) && res > 0 ? ' <span class="small mute">after ' + fmt(rakeOf(h)) + ' rake</span>' : '') + '</div>' +
             (!h.winner ? '<div class="lg-chips"><button class="chip' + (h.result != null && h.result >= 0 ? ' on' : '') + '" id="lg-won">I won</button><button class="chip' + (h.result != null && h.result < 0 ? ' on' : '') + '" id="lg-lost">I lost</button><button class="chip" id="lg-split">Split</button></div>' : '') +
             '<div class="lg-lab mt">Note (optional: tap the microphone on your keyboard to talk)</div><textarea id="lg-note">' + esc(h.note) + '</textarea><button id="lg-save">Save this hand</button><button class="ghost" id="lg-same">Save and start the same spot</button></div>';
         }
-        html += '<div class="lg-log small mute">' + h.acts.map(function (x) { return (x.p === h.pos ? 'You' : x.p) + ' ' + x.a + (x.to ? ' ' + x.to : ''); }).join(' · ') + (h.acts.length ? ' <button class="ghost small" id="lg-undo">Undo</button>' : '') + '</div>';
+        html += '<div class="lg-log small mute">' + h.acts.map(function (x) { return (x.p === h.pos ? 'You' : x.p) + ' ' + x.a + (x.to ? ' ' + fmt(x.to) : ''); }).join(' · ') + (h.acts.length ? ' <button class="ghost small" id="lg-undo">Undo</button>' : '') + '</div>';
       }
       root.innerHTML = html; wire();
     }
@@ -124,7 +145,7 @@
     }
     function q(sel) { return root.querySelector(sel); }
     function wire() {
-      root.querySelectorAll('[data-pos]').forEach(function (b) { b.onclick = function () { h.pos = b.dataset.pos; s.loggerPrefs = Object.assign({}, s.loggerPrefs, { pos: h.pos }); draw(); }; });
+      root.querySelectorAll('[data-pos]').forEach(function (b) { b.onclick = function () { h.pos = b.dataset.pos; prefs({ pos: h.pos }); draw(); }; });
       root.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () { pick = { r: b.dataset.r, b: b.dataset.b === '1' }; draw(); }; });
       root.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { var c = pick.r + b.dataset.s; pick = null; addCard(c, b.dataset.b === '1'); draw(); }; });
       root.querySelectorAll('[data-tex]').forEach(function (b) { b.onclick = function () { var t = b.dataset.tex, i = h.tex.indexOf(t); if (i >= 0) h.tex.splice(i, 1); else h.tex.push(t); draw(); }; });
@@ -136,13 +157,19 @@
       if ((f = q('#lg-cc'))) f.onclick = function () { h.cards = []; pick = null; draw(); };
       if ((f = q('#lg-skipb'))) f.onclick = function () { while (h.board.length < { F: 3, T: 4, R: 5 }[h.street]) h.board.push(''); h.board = h.board.filter(Boolean); h.skipBoard = true; if (h.allinRun) { h.done = true; } draw(); };
       root.querySelectorAll('[data-foldto]').forEach(function (b) { b.onclick = function () { var t = b.dataset.foldto; while (actor(h) && actor(h) !== t && !h.done) act(h, 'fold'); draw(); }; });
-      root.querySelectorAll('[data-stack]').forEach(function (b) { b.onclick = function () { var c = h.cards, pos = h.pos, flag = h.flag; h = newHand({ max: h.max, pos: pos, stack: +b.dataset.stack }); h.cards = c; h.flag = flag; s.loggerPrefs = Object.assign({}, s.loggerPrefs, { stack: h.stack }); draw(); }; });
+      root.querySelectorAll('[data-stack]').forEach(function (b) { b.onclick = function () { var c = h.cards, pos = h.pos, flag = h.flag; h = newHand({ max: h.max, pos: pos, stack: +b.dataset.stack }); h.cards = c; h.flag = flag; prefs({ stack: h.stack }); draw(); }; });
+      root.querySelectorAll('[data-rake]').forEach(function (b) { b.onclick = function () { prefs({ rake: m.rake === b.dataset.rake ? '' : b.dataset.rake }); draw(); }; });
+      root.querySelectorAll('[data-unit]').forEach(function (b) { b.onclick = function () { var u = b.dataset.unit; prefs({ unit: u }); uOpen = u === 'money' && (!(parseFloat(m.bbv) > 0) || !uOpen); draw(); }; });
+      root.querySelectorAll('[data-bbv]').forEach(function (b) { b.onclick = function () { prefs({ bbv: +b.dataset.bbv, unit: 'money' }); uOpen = false; draw(); }; });
+      if ((f = q('#lg-bbv'))) { f.onchange = function () { var v = parseFloat(String(f.value).replace(',', '.')); prefs({ bbv: v > 0 ? r2(v) : '' }); uOpen = false; draw(); }; }
+      if ((f = q('#lg-amtgo'))) f.onclick = function () { var i = q('#lg-amt'), v = parseFloat(String(i.value).replace(',', '.')); if (!(v > 0)) { i.focus(); return; } var x = money() ? v / parseFloat(m.bbv) : v; act(h, h.bet ? 'raise' : 'bet', r2(x)); draw(); };
+      if ((f = q('#lg-amt'))) f.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); q('#lg-amtgo').click(); } };
       holds();
       if ((f = q('#lg-undo'))) f.onclick = function () { var keep = h.acts.slice(0, -1), cards = h.cards, board = h.board, tex = h.tex, pos = h.pos, flag = h.flag; h = newHand({ max: h.max, pos: pos, stack: h.stack }); h.cards = cards; h.tex = tex; h.flag = flag; keep.forEach(function (x) { if (x.st !== h.street && h.street !== 'S') { /* streets advance by themselves */ } act(h, x.a === 'allin' ? (h.bet ? 'raise' : 'bet') : x.a, x.a === 'allin' ? 999 : x.to); }); h.board = board.slice(0, { P: 0, F: 3, T: 4, R: 5, S: 5 }[h.street] || board.length); draw(); };
-      if ((f = q('#lg-won'))) f.onclick = function () { h.result = r2(pot(h) - h.live[h.pos].tot); draw(); };
+      if ((f = q('#lg-won'))) f.onclick = function () { h.result = r4(pot(h) - rakeOf(h) - h.live[h.pos].tot); draw(); };
       if ((f = q('#lg-lost'))) f.onclick = function () { h.result = -h.live[h.pos].tot; draw(); };
-      if ((f = q('#lg-split'))) f.onclick = function () { h.result = r2(pot(h) / 2 - h.live[h.pos].tot); draw(); };
-      var done = function (again) { var n = q('#lg-note'); h.note = n ? n.value : ''; h.resultBB = heroResult(h); h.potType = potType(h); onSave(h); if (again) { var p = h.pos; h = newHand({ max: h.max, pos: p, stack: h.stack }); draw(); } else { root.innerHTML = ''; root.dispatchEvent(new Event('closed')); } };
+      if ((f = q('#lg-split'))) f.onclick = function () { h.result = r4((pot(h) - rakeOf(h)) / 2 - h.live[h.pos].tot); draw(); };
+      var done = function (again) { var n = q('#lg-note'); h.note = n ? n.value : ''; h.resultBB = heroResult(h); h.bbv = parseFloat(m.bbv) || ''; h.potType = potType(h); onSave(h); if (again) { var p = h.pos; h = newHand({ max: h.max, pos: p, stack: h.stack }); draw(); } else { root.innerHTML = ''; root.dispatchEvent(new Event('closed')); } };
       if ((f = q('#lg-save'))) f.onclick = function () { done(false); };
       if ((f = q('#lg-same'))) f.onclick = function () { done(true); };
     }
@@ -181,8 +208,8 @@
       }); });
       // the action: every choice for the player to act
       root.querySelectorAll('[data-hold="act"]').forEach(function (el) { hold(el, function (x, y) {
-        var a = actor(h); if (!a || h.done) return; var L = h.live[a], call = r2(h.bet - L.put), its = [{ label: 'Fold', v: ['fold'] }, call > 0 ? { label: 'Call<br>' + call, v: ['call'] } : { label: 'Check', v: ['check'] }];
-        sizes(h).forEach(function (z) { its.push({ label: (h.bet ? 'Raise<br>' : 'Bet<br>') + z[0], v: [h.bet ? 'raise' : 'bet', r2(z[1])] }); }); its.push({ label: 'All-in', v: [h.bet ? 'raise' : 'bet', 999] });
+        var a = actor(h); if (!a || h.done) return; var L = h.live[a], call = r2(h.bet - L.put), its = [{ label: 'Fold', v: ['fold'] }, call > 0 ? { label: 'Call<br>' + fmt(call), v: ['call'] } : { label: 'Check', v: ['check'] }];
+        sizes(h).forEach(function (z) { its.push({ label: (h.bet ? 'Raise<br>' : 'Bet<br>') + (z[0] || fmt(z[1])), v: [h.bet ? 'raise' : 'bet', r2(z[1])] }); }); its.push({ label: 'All-in', v: [h.bet ? 'raise' : 'bet', 999] });
         radial(x, y, a === h.pos ? 'You' : a, its, function (it) { act(h, it.v[0], it.v[1]); draw(); });
       }); });
     }
@@ -192,5 +219,5 @@
     }
     draw();
   }
-  window.PJLOG = { open: open, toHH: toHH, newHand: newHand, act: act, pot: pot, heroResult: heroResult, potType: potType };
+  window.PJLOG = { rakeOf: rakeOf, open: open, toHH: toHH, newHand: newHand, act: act, pot: pot, heroResult: heroResult, potType: potType };
 })();
